@@ -1,0 +1,17 @@
+{
+  "name": "parallel-space-updater",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node update_parallel.ts",
+    "test": "node --test test_update_parallel.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  }
+}
