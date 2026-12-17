@@ -8,18 +8,59 @@ const updateButton = document.getElementById("update");
 const status = document.getElementById("status");
 const logView = document.getElementById("log");
 
+const editName = document.getElementById("edit-name");
+const editUrl = document.getElementById("edit-url");
+const editApk = document.getElementById("edit-apk");
+const editUa = document.getElementById("edit-ua");
+const editTls = document.getElementById("edit-tls");
+const editSave = document.getElementById("edit-save");
+const editRemove = document.getElementById("edit-remove");
+const editNew = document.getElementById("edit-new");
+
 let running = false;
+let packages = {};
 
 function customMode() {
   return select.value === "";
 }
 
 function setEnabled(enabled) {
-  for (const element of [preflight, updateButton, select, browse]) element.disabled = !enabled;
+  for (const element of [preflight, updateButton, select, browse, editSave, editRemove, editNew]) element.disabled = !enabled;
 }
 
 function syncUi() {
   customRow.hidden = !customMode();
+  const entry = packages[select.value];
+  editName.value = select.value;
+  editUrl.value = entry?.url ?? "";
+  editApk.value = entry?.apk ?? "";
+  editUa.value = entry?.userAgent ?? "";
+  editTls.checked = entry?.allowUnauthorized === true;
+}
+
+function clearEditor() {
+  editName.value = "";
+  editUrl.value = "";
+  editApk.value = "";
+  editUa.value = "";
+  editTls.checked = false;
+}
+
+async function refreshPackages(selected) {
+  packages = await window.updater.listPackages();
+  select.textContent = "";
+  for (const packageName of Object.keys(packages)) {
+    const option = document.createElement("option");
+    option.value = packageName;
+    option.textContent = packageName;
+    select.append(option);
+  }
+  const custom = document.createElement("option");
+  custom.value = "";
+  custom.textContent = "Custom APK…";
+  select.append(custom);
+  select.value = selected && (selected in packages) ? selected : Object.keys(packages)[0] ?? "";
+  syncUi();
 }
 
 async function run(apply) {
@@ -69,17 +110,41 @@ browse.addEventListener("click", async () => {
 });
 select.addEventListener("change", syncUi);
 
-window.updater.listPackages().then(packages => {
-  for (const packageName of packages) {
-    const option = document.createElement("option");
-    option.value = packageName;
-    option.textContent = packageName;
-    select.append(option);
-  }
-  const custom = document.createElement("option");
-  custom.value = "";
-  custom.textContent = "Custom APK…";
-  select.append(custom);
-  select.value = packages[0] ?? "";
-  syncUi();
+editNew.addEventListener("click", () => {
+  clearEditor();
+  editName.focus();
 });
+
+editSave.addEventListener("click", async () => {
+  const name = editName.value.trim();
+  try {
+    await window.updater.savePackage(name, {
+      url: editUrl.value.trim(),
+      apk: editApk.value.trim(),
+      userAgent: editUa.value.trim(),
+      allowUnauthorized: editTls.checked,
+    });
+    await refreshPackages(name);
+    status.textContent = `Saved ${name}`;
+  } catch (error) {
+    status.textContent = String(error.message ?? error);
+  }
+});
+
+editRemove.addEventListener("click", async () => {
+  const name = editName.value.trim();
+  if (!name || !(name in packages)) {
+    status.textContent = "Select a package to remove";
+    return;
+  }
+  if (!confirm(`Remove ${name} from the registry?`)) return;
+  try {
+    await window.updater.removePackage(name);
+    await refreshPackages();
+    status.textContent = `Removed ${name}`;
+  } catch (error) {
+    status.textContent = String(error.message ?? error);
+  }
+});
+
+refreshPackages();

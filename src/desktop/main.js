@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { spawn } from "node:child_process";
-import { copyFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { delimiter, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -19,8 +19,43 @@ function registryPath() {
 
 function ensureRegistry() {
   const target = registryPath();
-  copyFileSync(bundledRegistry, target);
+  if (!existsSync(target)) copyFileSync(bundledRegistry, target);
   return target;
+}
+
+function readRegistry() {
+  return JSON.parse(readFileSync(ensureRegistry(), "utf8"));
+}
+
+function writeRegistry(registry) {
+  writeFileSync(registryPath(), JSON.stringify(registry, null, 2));
+}
+
+function savePackage(_event, { name, entry }) {
+  if (running) throw new Error("An update is running");
+  if (typeof name !== "string" || !name.trim()) throw new Error("App ID required");
+  let url;
+  try {
+    url = new URL(entry.url);
+  } catch {
+    throw new Error("Download URL required");
+  }
+  if (url.protocol !== "https:") throw new Error("Download URL must use HTTPS");
+  if (typeof entry.apk !== "string" || !entry.apk.trim()) throw new Error("Storage path required");
+  const saved = { url: entry.url, apk: entry.apk };
+  if (typeof entry.userAgent === "string" && entry.userAgent.trim()) saved.userAgent = entry.userAgent;
+  if (entry.allowUnauthorized === true) saved.allowUnauthorized = true;
+  const registry = readRegistry();
+  registry.packages[name.trim()] = saved;
+  writeRegistry(registry);
+}
+
+function removePackage(_event, name) {
+  if (running) throw new Error("An update is running");
+  const registry = readRegistry();
+  if (!(name in registry.packages)) throw new Error(`Unknown package: ${name}`);
+  delete registry.packages[name];
+  writeRegistry(registry);
 }
 
 function toolPaths() {
@@ -81,7 +116,8 @@ function runUpdate(event, { packageName, apk, apply }) {
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 760,
-    height: 560,
+    height: 640,
+    backgroundColor: "#f5f5f7",
     webPreferences: {
       preload: join(here, "preload.cjs"),
       contextIsolation: true,
@@ -92,7 +128,9 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
-  ipcMain.handle("registry:list", () => Object.keys(JSON.parse(readFileSync(ensureRegistry(), "utf8")).packages));
+  ipcMain.handle("registry:list", () => readRegistry().packages);
+  ipcMain.handle("registry:save", savePackage);
+  ipcMain.handle("registry:remove", removePackage);
   ipcMain.handle("pick-apk", async () => {
     const result = await dialog.showOpenDialog(mainWindow, {
       properties: ["openFile"],

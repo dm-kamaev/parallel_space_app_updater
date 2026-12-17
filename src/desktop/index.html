@@ -4,29 +4,36 @@
 <meta charset="utf-8">
 <title>Parallel Space Updater</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: light; }
   * { box-sizing: border-box; }
   body {
     margin: 0; padding: 16px; font: 14px/1.5 system-ui, sans-serif;
-    background: #1c1c1e; color: #f5f5f7;
+    background: #f5f5f7; color: #1c1c1e;
   }
   .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
   .row[hidden] { display: none; }
-  label { min-width: 96px; color: #98989d; }
+  label { min-width: 96px; color: #6e6e73; }
   select, input {
-    flex: 1; min-width: 200px; padding: 6px 8px; border: 1px solid #48484a;
-    border-radius: 6px; background: #2c2c2e; color: inherit; font: inherit;
+    flex: 1; min-width: 200px; padding: 6px 8px; border: 1px solid #d1d1d6;
+    border-radius: 6px; background: #fff; color: inherit; font: inherit;
   }
   button {
     padding: 7px 16px; border: 0; border-radius: 6px; background: #0a84ff;
     color: #fff; font: inherit; cursor: pointer;
   }
-  button.secondary { background: #48484a; }
+  button.secondary { background: #e5e5ea; color: #1c1c1e; }
+  button.danger { background: #ff453a; }
   button:disabled { opacity: 0.4; cursor: default; }
-  #status { color: #98989d; }
+  details { margin-bottom: 10px; }
+  summary { cursor: pointer; color: #6e6e73; user-select: none; }
+  details[open] summary { margin-bottom: 10px; }
+  .check { display: flex; gap: 6px; align-items: center; color: #6e6e73; min-width: 0; }
+  .check input { flex: none; min-width: 0; }
+  #status { color: #6e6e73; }
   #log {
     margin: 0; padding: 10px; height: 340px; overflow: auto; border-radius: 6px;
-    background: #000; color: #d1d1d6; font: 12px/1.5 ui-monospace, monospace;
+    background: #fff; color: #1c1c1e; border: 1px solid #d1d1d6;
+    font: 12px/1.5 ui-monospace, monospace;
     white-space: pre-wrap; word-break: break-all;
   }
 </style>
@@ -48,6 +55,27 @@
     <button id="update">Update</button>
     <span id="status">Idle</span>
   </div>
+  <details id="editor">
+    <summary>Edit packages</summary>
+    <div class="row">
+      <label for="edit-name">App ID</label>
+      <input id="edit-name" placeholder="com.example.app">
+      <label for="edit-url">Download URL</label>
+      <input id="edit-url" placeholder="https://example.com/app.apk">
+    </div>
+    <div class="row">
+      <label for="edit-apk">Storage path</label>
+      <input id="edit-apk" placeholder="apks/app.apk">
+      <label for="edit-ua">User-Agent</label>
+      <input id="edit-ua" placeholder="optional">
+    </div>
+    <div class="row">
+      <label class="check"><input id="edit-tls" type="checkbox"> Skip TLS verification</label>
+      <button id="edit-save">Save</button>
+      <button id="edit-remove" class="danger">Remove</button>
+      <button id="edit-new" class="secondary">New</button>
+    </div>
+  </details>
   <pre id="log"></pre>
   <script src="renderer.js"></script>
 </body>
