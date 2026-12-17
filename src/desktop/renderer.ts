@@ -1,4 +1,5 @@
 const select = document.getElementById('package') as HTMLSelectElement;
+const spaceSelect = document.getElementById('space') as HTMLSelectElement;
 const customRow = document.getElementById('custom')!;
 const deviceView = document.getElementById('device')!;
 const apkInput = document.getElementById('apk') as HTMLInputElement;
@@ -19,13 +20,14 @@ const editNew = document.getElementById('edit-new') as HTMLButtonElement;
 
 let running = false;
 let packages: Record<string, PackageEntry> = {};
+let usersLoaded = false;
 
 function customMode(): boolean {
   return select.value === '';
 }
 
 function setEnabled(enabled: boolean): void {
-  for (const element of [preflight, updateButton, select, browse, editSave, editRemove, editNew]) {
+  for (const element of [preflight, updateButton, select, spaceSelect, browse, editSave, editRemove, editNew]) {
     element.disabled = !enabled;
   }
 }
@@ -65,6 +67,31 @@ async function refreshPackages(selected?: string): Promise<void> {
   syncUi();
 }
 
+async function refreshUsers(): Promise<void> {
+  if (usersLoaded) {
+    return;
+  }
+  const users = await window.updater.listUsers();
+  if (users.length === 0) {
+    return;
+  }
+  usersLoaded = true;
+  spaceSelect.textContent = '';
+  const auto = document.createElement('option');
+  auto.value = '';
+  auto.textContent = 'Auto';
+  spaceSelect.append(auto);
+  for (const user of users) {
+    if (user.id === 0) {
+      continue;
+    }
+    const option = document.createElement('option');
+    option.value = String(user.id);
+    option.textContent = `${user.id} · ${user.name}`;
+    spaceSelect.append(option);
+  }
+}
+
 async function refreshDevice(): Promise<void> {
   try {
     const info = await window.updater.deviceInfo();
@@ -99,8 +126,9 @@ async function run(apply: boolean): Promise<void> {
   status.textContent = 'Running…';
   logView.textContent = '';
   logView.scrollTop = 0;
+  const user = spaceSelect.value === '' ? undefined : Number(spaceSelect.value);
   try {
-    await window.updater.run({ packageName, apk: apk || undefined, apply });
+    await window.updater.run({ packageName, apk: apk || undefined, apply, user });
   } catch (error) {
     logView.textContent = (logView.textContent ?? '') + String((error as Error).message ?? error) + '\n';
     running = false;
@@ -179,4 +207,8 @@ editRemove.addEventListener('click', async () => {
 
 refreshPackages();
 refreshDevice();
-setInterval(refreshDevice, 5000);
+refreshUsers();
+setInterval(() => {
+  refreshDevice();
+  refreshUsers();
+}, 5000);

@@ -7,6 +7,7 @@ const updater: UpdaterApi = {
   pickApk: () => ipcRenderer.invoke('pick-apk'),
   run: options => ipcRenderer.invoke('run-update', options),
   deviceInfo: () => ipcRenderer.invoke('device-info'),
+  listUsers: () => ipcRenderer.invoke('users:list'),
   onLog: callback => ipcRenderer.on('log', (_event, line) => callback(line)),
   onExit: callback => ipcRenderer.on('exit', (_event, code) => callback(code)),
 };

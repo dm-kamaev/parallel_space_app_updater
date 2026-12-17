@@ -22,7 +22,7 @@ export async function identify(url: string, apkPath: string, userAgent?: string,
   return apkInfo(apkPath).packageName;
 }
 
-export async function update(packageName: string | undefined, apk: string | undefined, apply: boolean, registryPath: string): Promise<void> {
+export async function update(packageName: string | undefined, apk: string | undefined, apply: boolean, registryPath: string, user?: number): Promise<void> {
   requireTools(['adb', 'aapt', 'apksigner']);
   if (deviceState() !== 'device') {
     throw new UpdateError('Connect exactly one authorized Android device');
@@ -41,7 +41,7 @@ export async function update(packageName: string | undefined, apk: string | unde
   }
   packageName = info.packageName;
   const before = packageState(packageName);
-  validateInitialState(before, packageName, info.versionCode);
+  const parallelUser = validateInitialState(before, packageName, info.versionCode, user);
   validateSplitSupport(before, info.nativeCodes);
 
   const directory = mkdtempSync(join(tmpdir(), 'parallel-update-'));
@@ -75,14 +75,14 @@ export async function update(packageName: string | undefined, apk: string | unde
     uninstallMainUser(packageName);
     mainRemoved = true;
     const after = packageState(packageName);
-    validateInitialState(after, packageName, info.versionCode);
+    validateInitialState(after, packageName, info.versionCode, parallelUser);
     if (after.splits.length !== 1 || after.splits[0] !== 'base') {
       throw new UpdateError('Update did not remove the obsolete split APKs');
     }
     if (after.versionCode !== info.versionCode) {
       throw new UpdateError(`Installed version is ${after.versionCode}, expected ${info.versionCode}`);
     }
-    if (JSON.stringify(dataIdentity(after)) !== JSON.stringify(dataIdentity(before))) {
+    if (JSON.stringify(dataIdentity(after, parallelUser)) !== JSON.stringify(dataIdentity(before, parallelUser))) {
       throw new UpdateError('Parallel Space data directory changed; app data may have been reset');
     }
     console.log(`Updated ${packageName}; main space removed and Parallel Space data preserved`);

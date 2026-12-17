@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs';
 
-export const PARALLEL_USER = 100;
 export const MAIN_USER = 0;
 
 export interface UserState {
@@ -77,20 +76,57 @@ export function parsePackageDump(text: string, packageName: string): PackageStat
   };
 }
 
-export function validateInitialState(state: PackageState, packageName: string, newVersion: number): void {
-  const parallel = state.users[PARALLEL_USER];
-  if (!parallel || parallel['installed'] !== 'true') {
-    throw new UpdateError(`${packageName} is not installed in Parallel Space (user ${PARALLEL_USER})`);
+export interface SpaceUser {
+  id: number;
+  name: string;
+}
+
+export function parseUsersList(text: string): SpaceUser[] {
+  const users: SpaceUser[] = [];
+  for (const match of text.matchAll(/UserInfo\{(\d+):([^:}]*):[0-9a-fA-F]+\}/g)) {
+    users.push({ id: Number(match[1]), name: match[2]!.trim() });
   }
+  if (users.length === 0) {
+    throw new UpdateError('Cannot read the device user list');
+  }
+  return users;
+}
+
+export function findParallelUser(state: PackageState, expected?: number): number {
+  const installed = Object.entries(state.users)
+    .filter(([id, user]) => Number(id) !== MAIN_USER && user['installed'] === 'true')
+    .map(([id]) => Number(id));
+  if (expected !== undefined) {
+    if (expected === MAIN_USER) {
+      throw new UpdateError('Main space cannot be the update target');
+    }
+    if (!installed.includes(expected)) {
+      throw new UpdateError(`Target app is not installed in user ${expected}`);
+    }
+    return expected;
+  }
+  if (installed.length === 0) {
+    throw new UpdateError('Target app is not installed in any secondary space');
+  }
+  if (installed.length > 1) {
+    throw new UpdateError(`Target app is installed in multiple secondary users (${installed.join(', ')}); choose one`);
+  }
+  return installed[0]!;
+}
+
+export function validateInitialState(state: PackageState, packageName: string, newVersion: number, expectedUser?: number): number {
+  const parallelUser = findParallelUser(state, expectedUser);
+  const parallel = state.users[parallelUser]!;
   if (state.users[MAIN_USER]?.['installed'] === 'true') {
     throw new UpdateError(`Refusing to erase existing main-space data for ${packageName}`);
   }
-  if (parallel['dataDir'] !== `/data/user/${PARALLEL_USER}/${packageName}`) {
-    throw new UpdateError('Parallel Space data directory is missing or unexpected');
+  if (parallel['dataDir'] !== `/data/user/${parallelUser}/${packageName}`) {
+    throw new UpdateError(`Parallel Space data directory is missing or unexpected (user ${parallelUser})`);
   }
   if (newVersion < state.versionCode) {
     throw new UpdateError(`Refusing downgrade from ${state.versionCode} to ${newVersion}`);
   }
+  return parallelUser;
 }
 
 export function validateSplitSupport(state: PackageState, nativeCodes: string[]): void {
@@ -102,8 +138,8 @@ export function validateSplitSupport(state: PackageState, nativeCodes: string[])
   }
 }
 
-export function dataIdentity(state: PackageState): Array<string | undefined> {
-  const user = state.users[PARALLEL_USER]!;
+export function dataIdentity(state: PackageState, parallelUser: number): Array<string | undefined> {
+  const user = state.users[parallelUser]!;
   return [user['dataDir'], user['ceDataInode'], user['deDataInode']];
 }
 

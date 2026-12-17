@@ -1,6 +1,6 @@
 # Parallel Space updater
 
-Updates apps installed only in Honor Parallel Space (`user 100`) by temporarily installing the update for `user 0`, then removing the main-space installation while preserving profile data.
+Updates apps installed only in a secondary (parallel) space (Honor Parallel Space uses `user 100`; the id is detected, not hardcoded) by temporarily installing the update for `user 0`, then removing the main-space installation while preserving profile data.
 
 ## Commands
 
@@ -9,6 +9,7 @@ npm install
 make typecheck
 make lint
 make test
+make ci      # typecheck + lint + test, same as the GitHub Actions workflow
 ```
 
 Run the desktop app (builds the core, opens an Electron window):
@@ -58,6 +59,10 @@ Apply an update:
 
 `--device-info` prints connected phone info (state, serial, manufacturer, model, Android version) as one JSON object; `{"error": …}` on failure.
 
+`--users` prints the device user list as `[{"id": …, "name": …}, …]` (used by the desktop app's Space select); `{"error": …}` on failure.
+
+`--user N` targets secondary space `N` instead of auto-detecting it (the unique non-zero user where the app is installed); without it the tool errors when zero or several secondary users have the app installed.
+
 ## Verifying the GUI
 
 Launch the app with a CDP port, then drive and assert on the real page instead of trusting the source:
@@ -67,7 +72,7 @@ npx electron . --no-sandbox --remote-debugging-port=9222 &
 curl -s http://127.0.0.1:9222/json/list   # take the page's webSocketDebuggerUrl
 ```
 
-Send `Runtime.evaluate` over that WebSocket (Node 24 has a global `WebSocket`) to read DOM state, click buttons, and read `#log`/`#status` after a run. Example assertions: `#package-name` does not exist, selecting `Custom APK…` unhides `#custom` with only the APK row, and a preflight against a real APK logs `Checks passed: <id>` with the id taken from the APK. Screenshots for visual checks: `gst-launch-1.0 ximagesrc xid=$(printf 0x%x $W) num-buffers=1 ! videoconvert ! pngenc ! filesink location=shot.png` (window id from `xdotool search --name`).
+Send `Runtime.evaluate` over that WebSocket (Node 24 has a global `WebSocket`) to read DOM state, click buttons, and read `#log`/`#status` after a run. Example assertions: `#package-name` does not exist, selecting `Custom APK…` unhides `#custom` with only the APK row, `#space` offers `Auto` plus one option per secondary user from `--users`, and a preflight against a real APK logs `Checks passed: <id>` with the id taken from the APK. Screenshots for visual checks: `gst-launch-1.0 ximagesrc xid=$(printf 0x%x $W) num-buffers=1 ! videoconvert ! pngenc ! filesink location=shot.png` (window id from `xdotool search --name`).
 
 GUI changes must be verified this way (build first: `make build`); `make typecheck` does not cover runtime DOM wiring.
 
@@ -76,6 +81,7 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 `src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/update_parallel.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core and the desktop shell are compiled by `make build` (`tsc -p tsconfig.build.json` and `tsc -p tsconfig.desktop.json`).
 
 - The GUI copies `app_links.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
+- The `Space` select is filled from the core's `--users` (retried every 5 s until the device answers); `Auto` runs without `--user` (auto-detect), a concrete pick passes `--user N` to the run.
 - Custom APK mode has no App ID field: the id is read from the APK. The registry editor (`Edit packages`) still takes an App ID — that one is the registry key, not APK metadata. It is read-only while an existing entry is shown (the key cannot be renamed, only removed and recreated with `New`).
 - `New` leaves App ID empty and read-only; `Save` with an empty id downloads the Download URL (via the core's `--identify`, streaming progress into the log pane) and keys the entry by the package name read from the APK.
 - Before spawning, the GUI prepends `ANDROID_HOME`/`ANDROID_SDK_ROOT` (or `~/Android/Sdk`, `~/Library/Android/sdk`) `platform-tools` and latest `build-tools` plus `/opt/homebrew/bin` and `/usr/local/bin` to `PATH`, because double-clicked apps do not inherit a shell's `PATH`.
@@ -86,7 +92,7 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 - Node.js 24 or newer; TypeScript runs directly without a build step.
 - `adb`, `aapt`, and `apksigner` available on `PATH`.
 - Exactly one authorized Android device connected.
-- Target app installed in `user 100` and not installed in `user 0`.
+- Target app installed in a secondary (parallel) space — auto-detected as the unique non-zero user where it is installed, or given with `--user N` — and not installed in `user 0`.
 
 ## Project files
 
@@ -119,7 +125,7 @@ Omitting the APK argument always downloads a fresh copy. Downloads stream to a t
 - Never downgrade or erase an existing main-space installation.
 - Enable airplane mode during temporary main-space installation when it was initially off, and restore its original state.
 - Remove only `user 0` after installation.
-- Verify `user 100` remains installed and its data directory/inodes are unchanged.
+- Verify the parallel-space user remains installed and its data directory/inodes are unchanged.
 - Full replacement supports base-only APKs and replacement of `config.arm64_v8a` only when the new APK contains ARM64 libraries. Other split combinations must fail preflight.
 
 Run `npm test` and `npm run typecheck` after changes. Use a real-device preflight without `--apply` to validate downloader or package-parser changes.

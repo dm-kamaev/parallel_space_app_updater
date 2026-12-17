@@ -2,20 +2,23 @@
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { deviceInfo } from './src/core/adb.ts';
+import { deviceInfo, listUsers } from './src/core/adb.ts';
 import { resolveTarget } from './src/core/core.ts';
 import { identify, update } from './src/core/update.ts';
 
 const APP_LINKS = fileURLToPath(new URL('./app_links.json', import.meta.url));
 
 function usage(): void {
-  console.log('Usage: node update_parallel.ts [--apply] [--registry PATH] PACKAGE [APK]');
-  console.log('       node update_parallel.ts [--apply] [--registry PATH] APK');
+  console.log('Usage: node update_parallel.ts [--apply] [--registry PATH] [--user N] PACKAGE [APK]');
+  console.log('       node update_parallel.ts [--apply] [--registry PATH] [--user N] APK');
   console.log('       node update_parallel.ts --identify URL DEST [--user-agent UA] [--insecure]');
   console.log('       node update_parallel.ts --device-info');
+  console.log('       node update_parallel.ts --users');
   console.log('Without APK, downloads PACKAGE from the registry (app_links.json by default)');
   console.log('With only an APK, PACKAGE is read from the APK');
   console.log('--identify downloads URL to DEST and prints {"packageName": …} as the last stdout line');
+  console.log('--users prints [{"id": …, "name": …}, …] for the connected device');
+  console.log('--user N targets secondary space N instead of auto-detection');
 }
 
 function parseCli(args: string[]) {
@@ -26,6 +29,8 @@ function parseCli(args: string[]) {
       registry: { type: 'string' },
       help: { type: 'boolean', default: false },
       'device-info': { type: 'boolean', default: false },
+      users: { type: 'boolean', default: false },
+      user: { type: 'string' },
       identify: { type: 'string' },
       'user-agent': { type: 'string' },
       insecure: { type: 'boolean', default: false },
@@ -54,6 +59,14 @@ async function main(): Promise<number> {
     }
     return 0;
   }
+  if (parsed.values.users) {
+    try {
+      console.log(JSON.stringify(listUsers()));
+    } catch (error) {
+      console.log(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
+    }
+    return 0;
+  }
   if (parsed.values.identify !== undefined) {
     const destination = parsed.positionals[0];
     if (!destination) {
@@ -76,7 +89,11 @@ async function main(): Promise<number> {
   }
   try {
     const target = resolveTarget(positionals);
-    await update(target.packageName, target.apk, parsed.values.apply, parsed.values.registry ? resolve(parsed.values.registry) : APP_LINKS);
+    const user = parsed.values.user === undefined ? undefined : Number(parsed.values.user);
+    if (user !== undefined && (!Number.isInteger(user) || user < 0)) {
+      throw new Error(`Invalid user id: ${parsed.values.user}`);
+    }
+    await update(target.packageName, target.apk, parsed.values.apply, parsed.values.registry ? resolve(parsed.values.registry) : APP_LINKS, user);
     return 0;
   } catch (error) {
     console.error(`ERROR: ${error instanceof Error ? error.message : String(error)}`);

@@ -172,7 +172,7 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
     event.sender.send('exit', code);
   };
   try {
-    const { packageName, apk, apply } = options as { packageName?: unknown; apk?: unknown; apply?: unknown };
+    const { packageName, apk, apply, user } = options as { packageName?: unknown; apk?: unknown; apply?: unknown; user?: unknown };
     const name = typeof packageName === 'string' ? packageName.trim() : '';
     const apkPath = typeof apk === 'string' ? apk.trim() : '';
     if (!name && !apkPath) {
@@ -181,6 +181,9 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
     const args = [coreScript, '--registry', ensureRegistry()];
     if (apply) {
       args.push('--apply');
+    }
+    if (typeof user === 'number' && Number.isInteger(user) && user > 0) {
+      args.push('--user', String(user));
     }
     if (name) {
       args.push(name);
@@ -231,6 +234,22 @@ app.on('ready', () => {
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
   ipcMain.handle('run-update', runUpdate);
+  ipcMain.handle('users:list', async () => {
+    try {
+      const stdout = await new Promise<string>((resolve, reject) => {
+        const child = spawn(process.execPath, [coreScript, '--users'], { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+        let out = '';
+        let err = '';
+        child.stdout.on('data', (chunk: Buffer) => (out += chunk));
+        child.stderr.on('data', (chunk: Buffer) => (err += chunk));
+        child.on('error', reject);
+        child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || `users exited with ${code}`))));
+      });
+      return JSON.parse(stdout) as SpaceUser[];
+    } catch {
+      return [];
+    }
+  });
   ipcMain.handle('device-info', async () => {
     try {
       const stdout = await new Promise<string>((resolve, reject) => {

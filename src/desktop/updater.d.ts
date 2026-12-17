@@ -18,13 +18,19 @@ interface DeviceInfo {
   error?: string;
 }
 
+interface SpaceUser {
+  id: number;
+  name: string;
+}
+
 interface UpdaterApi {
   listPackages(): Promise<Record<string, PackageEntry>>;
   savePackage(name: string, entry: { url: string; apk: string; userAgent: string; allowUnauthorized: boolean }): Promise<string>;
   removePackage(name: string): Promise<void>;
   pickApk(): Promise<string | null>;
-  run(options: { packageName: string; apk?: string | undefined; apply: boolean }): Promise<void>;
+  run(options: { packageName: string; apk?: string | undefined; apply: boolean; user?: number | undefined }): Promise<void>;
   deviceInfo(): Promise<DeviceInfo>;
+  listUsers(): Promise<SpaceUser[]>;
   onLog(callback: (line: string) => void): void;
   onExit(callback: (code: number) => void): void;
 }

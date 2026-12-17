@@ -1,6 +1,6 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import type { DeviceInfo, PackageState } from './core.ts';
-import { MAIN_USER, parseDeviceProps, parsePackageDump, UpdateError } from './core.ts';
+import type { DeviceInfo, PackageState, SpaceUser } from './core.ts';
+import { MAIN_USER, parseDeviceProps, parsePackageDump, parseUsersList, UpdateError } from './core.ts';
 import { requireTools, run } from './exec.ts';
 
 export function deviceState(): string {
@@ -28,6 +28,11 @@ export function uninstallMainUser(packageName: string, check = true): string {
 
 export function packageState(packageName: string): PackageState {
   return parsePackageDump(run(['adb', 'shell', 'dumpsys', 'package', packageName]), packageName);
+}
+
+export function listUsers(): SpaceUser[] {
+  requireTools(['adb']);
+  return parseUsersList(run(['adb', 'shell', 'pm', 'list', 'users']));
 }
 
 export function getAirplaneMode(): string {

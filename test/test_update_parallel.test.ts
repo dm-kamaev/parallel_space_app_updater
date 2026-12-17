@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { dataIdentity, parseDeviceProps, parsePackageDump, resolveTarget, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
+import { dataIdentity, parseDeviceProps, parsePackageDump, parseUsersList, resolveTarget, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
 import { downloadApk, loadRegistry } from '../src/core/download.ts';
 
 const PACKAGE_NAME = 'example.app';
@@ -26,10 +26,10 @@ Queries:
 
 test('parses and validates a Parallel Space-only installation', () => {
   const state = parsePackageDump(DUMP, PACKAGE_NAME);
-  validateInitialState(state, PACKAGE_NAME, 21);
+  assert.equal(validateInitialState(state, PACKAGE_NAME, 21), 100);
   assert.equal(state.versionCode, 20);
   assert.equal(state.users[100]?.['installed'], 'true');
-  assert.deepEqual(dataIdentity(state), ['/data/user/100/example.app', '123', '456']);
+  assert.deepEqual(dataIdentity(state, 100), ['/data/user/100/example.app', '123', '456']);
 });
 
 test('refuses to remove existing main-space data', () => {
@@ -38,10 +38,42 @@ test('refuses to remove existing main-space data', () => {
   assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21), UpdateError);
 });
 
+test('detects a parallel space that is not user 100', () => {
+  const dump = DUMP.replaceAll('User 100', 'User 10').replaceAll('/data/user/100/', '/data/user/10/');
+  const state = parsePackageDump(dump, PACKAGE_NAME);
+  assert.equal(validateInitialState(state, PACKAGE_NAME, 21), 10);
+  assert.deepEqual(dataIdentity(state, 10), ['/data/user/10/example.app', '123', '456']);
+});
+
+test('refuses when the app is installed in no secondary space', () => {
+  const dump = DUMP.replace('User 100: ceDataInode=123 deDataInode=456 installed=true', 'User 100: ceDataInode=-1 deDataInode=-1 installed=false');
+  const state = parsePackageDump(dump, PACKAGE_NAME);
+  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21), /not installed in any secondary space/);
+});
+
+test('refuses to guess between multiple secondary spaces', () => {
+  const dump = DUMP.replace('User 100:', 'User 10: ceDataInode=1 deDataInode=2 installed=true\n      dataDir=/data/user/10/example.app\n    User 100:');
+  const state = parsePackageDump(dump, PACKAGE_NAME);
+  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21), /multiple secondary users \(10, 100\)/);
+  assert.equal(validateInitialState(state, PACKAGE_NAME, 21, 100), 100);
+  assert.equal(validateInitialState(state, PACKAGE_NAME, 21, 10), 10);
+  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21, 42), /not installed in user 42/);
+  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21, 0), /Main space cannot be/);
+});
+
+test('parses pm list users output', () => {
+  const output = 'Users:\n\tUserInfo{0:Owner:c13} running\n\tUserInfo{100:Parallel Space:430} running\n';
+  assert.deepEqual(parseUsersList(output), [
+    { id: 0, name: 'Owner' },
+    { id: 100, name: 'Parallel Space' },
+  ]);
+  assert.throws(() => parseUsersList('no users here'), UpdateError);
+});
+
 test('detects recreated Parallel Space data', () => {
   const before = parsePackageDump(DUMP, PACKAGE_NAME);
   const after = parsePackageDump(DUMP.replace('ceDataInode=123', 'ceDataInode=999'), PACKAGE_NAME);
-  assert.notDeepEqual(dataIdentity(before), dataIdentity(after));
+  assert.notDeepEqual(dataIdentity(before, 100), dataIdentity(after, 100));
 });
 
 test('allows ABI split replacement only when the new APK contains ARM64 libraries', () => {
