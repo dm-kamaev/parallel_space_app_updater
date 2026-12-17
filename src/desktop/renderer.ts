@@ -1,7 +1,6 @@
 const select = document.getElementById('package') as HTMLSelectElement;
 const customRow = document.getElementById('custom')!;
 const deviceView = document.getElementById('device')!;
-const nameInput = document.getElementById('package-name') as HTMLInputElement;
 const apkInput = document.getElementById('apk') as HTMLInputElement;
 const browse = document.getElementById('browse') as HTMLButtonElement;
 const preflight = document.getElementById('preflight') as HTMLButtonElement;
@@ -86,17 +85,13 @@ async function run(apply: boolean): Promise<void> {
   if (running) {
     return;
   }
-  const packageName = customMode() ? nameInput.value.trim() : select.value;
+  const packageName = customMode() ? '' : select.value;
   const apk = customMode() ? apkInput.value.trim() : '';
-  if (!packageName) {
-    status.textContent = 'App ID required';
-    return;
-  }
   if (customMode() && !apk) {
     status.textContent = 'APK file required';
     return;
   }
-  if (apply && !confirm(`Install ${packageName}?`)) {
+  if (apply && !confirm(`Install ${packageName || apk}?`)) {
     return;
   }
   running = true;
@@ -137,22 +132,30 @@ select.addEventListener('change', syncUi);
 
 editNew.addEventListener('click', () => {
   clearEditor();
-  editName.focus();
+  editUrl.focus();
 });
 
 editSave.addEventListener('click', async () => {
   const name = editName.value.trim();
+  status.textContent = name ? 'Saving…' : 'Downloading to read App ID…';
+  if (!name) {
+    logView.textContent = '';
+    logView.scrollTop = 0;
+  }
+  setEnabled(false);
   try {
-    await window.updater.savePackage(name, {
+    const saved = await window.updater.savePackage(name, {
       url: editUrl.value.trim(),
       apk: editApk.value.trim(),
       userAgent: editUa.value.trim(),
       allowUnauthorized: editTls.checked,
     });
-    await refreshPackages(name);
-    status.textContent = `Saved ${name}`;
+    await refreshPackages(saved);
+    status.textContent = `Saved ${saved}`;
   } catch (error) {
     status.textContent = String((error as Error).message ?? error);
+  } finally {
+    setEnabled(true);
   }
 });
 

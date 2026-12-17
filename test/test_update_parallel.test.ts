@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:https';
@@ -6,7 +7,8 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { dataIdentity, parseDeviceProps, parsePackageDump, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
+import { fileURLToPath } from 'node:url';
+import { dataIdentity, parseDeviceProps, parsePackageDump, resolveTarget, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
 import { downloadApk, loadRegistry } from '../src/core/download.ts';
 
 const PACKAGE_NAME = 'example.app';
@@ -141,3 +143,34 @@ test('parses device properties from getprop output', () => {
   });
 });
 
+test('reads the package name from a lone APK argument', () => {
+  assert.deepEqual(resolveTarget(['example.app']), { packageName: 'example.app', apk: undefined });
+  assert.deepEqual(resolveTarget(['/tmp/app.apk']), { apk: '/tmp/app.apk' });
+  assert.deepEqual(resolveTarget(['example.app', '/tmp/app.apk']), { packageName: 'example.app', apk: '/tmp/app.apk' });
+});
+
+test('treats an existing file argument as an APK even without the .apk suffix', (context) => {
+  const directory = mkdtempSync(join(tmpdir(), 'parallel-target-test-'));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, 'payload');
+  writeFileSync(file, '');
+  assert.deepEqual(resolveTarget([file]), { apk: file });
+});
+
+test('identify rejects URLs that are missing or not HTTPS', (context) => {
+  const cli = fileURLToPath(new URL('../update_parallel.ts', import.meta.url));
+  // the runner exports NODE_V8_COVERAGE into inherited envs; point the CLI child at a scratch dir
+  // so its coverage is not merged into this test run's report
+  const scratch = mkdtempSync(join(tmpdir(), 'parallel-child-coverage-'));
+  context.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const env = { ...process.env, NODE_V8_COVERAGE: scratch };
+  const missing = spawnSync(process.execPath, [cli, '--identify', 'not a url', join(tmpdir(), 'out.apk')], { encoding: 'utf8', env });
+  assert.notEqual(missing.status, 0);
+  assert.match(missing.stderr, /Download URL required/);
+  const plainHttp = spawnSync(process.execPath, [cli, '--identify', 'http://example.test/app.apk', join(tmpdir(), 'out.apk')], { encoding: 'utf8', env });
+  assert.notEqual(plainHttp.status, 0);
+  assert.match(plainHttp.stderr, /must use HTTPS/);
+  const noDestination = spawnSync(process.execPath, [cli, '--identify', 'https://example.test/app.apk'], { encoding: 'utf8', env });
+  assert.notEqual(noDestination.status, 0);
+  assert.match(noDestination.stdout, /Usage/);
+});

@@ -17,6 +17,7 @@
     flex: 1; min-width: 200px; padding: 6px 8px; border: 1px solid #d1d1d6;
     border-radius: 6px; background: #fff; color: inherit; font: inherit;
   }
+  input[readonly] { background: #f0f0f0; color: #6e6e73; }
   button {
     padding: 7px 16px; border: 0; border-radius: 6px; background: #0a84ff;
     color: #fff; font: inherit; cursor: pointer;
@@ -50,8 +51,6 @@
     <select id="package"></select>
   </div>
   <div class="row" id="custom" hidden>
-    <label for="package-name">App ID</label>
-    <input id="package-name" placeholder="com.example.app">
     <label for="apk">APK file</label>
     <input id="apk" placeholder="/path/to/app.apk">
     <button id="browse" class="secondary">Browse…</button>
@@ -65,7 +64,7 @@
     <summary>Edit packages</summary>
     <div class="row">
       <label for="edit-name">App ID</label>
-      <input id="edit-name" placeholder="com.example.app">
+      <input id="edit-name" readonly placeholder="auto from APK on Save">
       <label for="edit-url">Download URL</label>
       <input id="edit-url" placeholder="https://example.com/app.apk">
     </div>

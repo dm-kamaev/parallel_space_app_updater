@@ -4,23 +4,42 @@ import { join, resolve } from 'node:path';
 import { deviceState, getAirplaneMode, installApk, packageState, pullApk, setAirplaneMode, uninstallMainUser } from './adb.ts';
 import { apkInfo, certificateDigests } from './apk.ts';
 import { dataIdentity, sameCertificates, UpdateError, validateInitialState, validateSplitSupport } from './core.ts';
-import { downloadApk } from './download.ts';
+import { downloadApk, downloadToFile } from './download.ts';
 import { requireTools } from './exec.ts';
 
-export async function update(packageName: string, apk: string | undefined, apply: boolean, registryPath: string): Promise<void> {
+export async function identify(url: string, apkPath: string, userAgent?: string, allowUnauthorized = false): Promise<string> {
+  let target: URL;
+  try {
+    target = new URL(url);
+  } catch {
+    throw new UpdateError('Download URL required');
+  }
+  if (target.protocol !== 'https:') {
+    throw new UpdateError('APK downloads must use HTTPS');
+  }
+  requireTools(['aapt']);
+  await downloadToFile(target, apkPath, userAgent, allowUnauthorized);
+  return apkInfo(apkPath).packageName;
+}
+
+export async function update(packageName: string | undefined, apk: string | undefined, apply: boolean, registryPath: string): Promise<void> {
   requireTools(['adb', 'aapt', 'apksigner']);
   if (deviceState() !== 'device') {
     throw new UpdateError('Connect exactly one authorized Android device');
   }
-  const apkPath = apk === undefined ? await downloadApk(packageName, registryPath) : resolve(apk);
+  if (apk === undefined && packageName === undefined) {
+    throw new UpdateError('Provide PACKAGE or an APK file');
+  }
+  const apkPath = apk === undefined ? await downloadApk(packageName!, registryPath) : resolve(apk);
   if (!existsSync(apkPath) || !statSync(apkPath).isFile()) {
     throw new UpdateError(`APK does not exist: ${apkPath}`);
   }
 
   const info = apkInfo(apkPath);
-  if (info.packageName !== packageName) {
+  if (packageName !== undefined && info.packageName !== packageName) {
     throw new UpdateError(`APK package is ${info.packageName}, expected ${packageName}`);
   }
+  packageName = info.packageName;
   const before = packageState(packageName);
   validateInitialState(before, packageName, info.versionCode);
   validateSplitSupport(before, info.nativeCodes);

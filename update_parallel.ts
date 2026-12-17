@@ -3,14 +3,19 @@ import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deviceInfo } from './src/core/adb.ts';
-import { update } from './src/core/update.ts';
+import { resolveTarget } from './src/core/core.ts';
+import { identify, update } from './src/core/update.ts';
 
 const APP_LINKS = fileURLToPath(new URL('./app_links.json', import.meta.url));
 
 function usage(): void {
   console.log('Usage: node update_parallel.ts [--apply] [--registry PATH] PACKAGE [APK]');
+  console.log('       node update_parallel.ts [--apply] [--registry PATH] APK');
+  console.log('       node update_parallel.ts --identify URL DEST [--user-agent UA] [--insecure]');
   console.log('       node update_parallel.ts --device-info');
   console.log('Without APK, downloads PACKAGE from the registry (app_links.json by default)');
+  console.log('With only an APK, PACKAGE is read from the APK');
+  console.log('--identify downloads URL to DEST and prints {"packageName": …} as the last stdout line');
 }
 
 function parseCli(args: string[]) {
@@ -21,6 +26,9 @@ function parseCli(args: string[]) {
       registry: { type: 'string' },
       help: { type: 'boolean', default: false },
       'device-info': { type: 'boolean', default: false },
+      identify: { type: 'string' },
+      'user-agent': { type: 'string' },
+      insecure: { type: 'boolean', default: false },
     },
     allowPositionals: true,
   });
@@ -46,13 +54,29 @@ async function main(): Promise<number> {
     }
     return 0;
   }
+  if (parsed.values.identify !== undefined) {
+    const destination = parsed.positionals[0];
+    if (!destination) {
+      usage();
+      return 1;
+    }
+    try {
+      const packageName = await identify(parsed.values.identify, resolve(destination), parsed.values['user-agent'], parsed.values.insecure);
+      console.log(JSON.stringify({ packageName }));
+      return 0;
+    } catch (error) {
+      console.error(`ERROR: ${error instanceof Error ? error.message : String(error)}`);
+      return 1;
+    }
+  }
   const positionals = parsed.positionals;
   if (positionals.length < 1 || positionals.length > 2) {
     usage();
     return 1;
   }
   try {
-    await update(positionals[0]!, positionals[1], parsed.values.apply, parsed.values.registry ? resolve(parsed.values.registry) : APP_LINKS);
+    const target = resolveTarget(positionals);
+    await update(target.packageName, target.apk, parsed.values.apply, parsed.values.registry ? resolve(parsed.values.registry) : APP_LINKS);
     return 0;
   } catch (error) {
     console.error(`ERROR: ${error instanceof Error ? error.message : String(error)}`);

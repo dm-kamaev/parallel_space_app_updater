@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 
@@ -33,12 +33,55 @@ function writeRegistry(registry: Registry): void {
   writeFileSync(registryPath(), JSON.stringify(registry, null, 2));
 }
 
-function savePackage(_event: IpcMainInvokeEvent, payload: unknown): void {
+async function identifyPackage(event: IpcMainInvokeEvent, url: URL, apkPath: string, userAgent?: string, allowUnauthorized = false): Promise<string> {
+  const args = [coreScript, '--identify', url.toString(), apkPath];
+  if (userAgent) {
+    args.push('--user-agent', userAgent);
+  }
+  if (allowUnauthorized) {
+    args.push('--insecure');
+  }
+  const stdout = await new Promise<string>((resolve, reject) => {
+    const child = spawn(process.execPath, args, { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let err = '';
+    for (const stream of [child.stdout, child.stderr]) {
+      if (!stream) {
+        continue;
+      }
+      const reader = createInterface({ input: stream });
+      reader.on('line', (line) => {
+        if (stream === child.stdout) {
+          out += `${line}\n`;
+        } else {
+          err += `${line}\n`;
+        }
+        if (!line.startsWith('{"packageName"')) {
+          event.sender.send('log', line);
+        }
+      });
+    }
+    child.on('error', reject);
+    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || `identify exited with ${code}`))));
+  });
+  let result: { packageName?: string } = {};
+  try {
+    result = JSON.parse(stdout.trim().split('\n').at(-1) ?? '') as { packageName?: string };
+  } catch {
+    // fall through to the check below
+  }
+  if (!result.packageName) {
+    throw new Error('Cannot read APK package name');
+  }
+  return result.packageName;
+}
+
+async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknown): Promise<string> {
   if (running) {
     throw new Error('An update is running');
   }
   const { name, entry } = payload as { name?: unknown; entry?: unknown };
-  if (typeof name !== 'string' || !name.trim()) {
+  if (typeof name !== 'string') {
     throw new Error('App ID required');
   }
   if (typeof entry !== 'object' || entry === null) {
@@ -67,9 +110,14 @@ function savePackage(_event: IpcMainInvokeEvent, payload: unknown): void {
   if (fields.allowUnauthorized === true) {
     saved.allowUnauthorized = true;
   }
+  let packageName = name.trim();
+  if (!packageName) {
+    packageName = await identifyPackage(event, url, resolve(dirname(registryPath()), fields.apk), saved.userAgent, saved.allowUnauthorized === true);
+  }
   const registry = readRegistry();
-  registry.packages[name.trim()] = saved;
+  registry.packages[packageName] = saved;
   writeRegistry(registry);
+  return packageName;
 }
 
 function removePackage(_event: IpcMainInvokeEvent, name: unknown): void {
@@ -125,16 +173,20 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
   };
   try {
     const { packageName, apk, apply } = options as { packageName?: unknown; apk?: unknown; apply?: unknown };
-    if (typeof packageName !== 'string' || !packageName) {
-      throw new Error('Package name required');
+    const name = typeof packageName === 'string' ? packageName.trim() : '';
+    const apkPath = typeof apk === 'string' ? apk.trim() : '';
+    if (!name && !apkPath) {
+      throw new Error('Package name or APK required');
     }
     const args = [coreScript, '--registry', ensureRegistry()];
     if (apply) {
       args.push('--apply');
     }
-    args.push(packageName);
-    if (typeof apk === 'string' && apk) {
-      args.push(apk);
+    if (name) {
+      args.push(name);
+    }
+    if (apkPath) {
+      args.push(apkPath);
     }
     const child = spawn(process.execPath, args, { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     for (const stream of [child.stdout, child.stderr]) {
@@ -169,7 +221,7 @@ function createWindow(): void {
 // Electron withholds `ready` until the ESM entry finishes evaluating, so a top-level `await app.whenReady()` here would deadlock.
 app.on('ready', () => {
   ipcMain.handle('registry:list', () => readRegistry().packages);
-  ipcMain.handle('registry:save', savePackage);
+  ipcMain.handle('registry:save', savePackageAndIdentify);
   ipcMain.handle('registry:remove', removePackage);
   ipcMain.handle('pick-apk', async () => {
     const result = await dialog.showOpenDialog(mainWindow!, {

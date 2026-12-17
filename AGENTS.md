@@ -39,6 +39,12 @@ Read-only preflight with an existing APK:
 ./update_parallel.ts PACKAGE path/to/app.apk
 ```
 
+Read-only preflight with only an APK (PACKAGE is read from the APK via `aapt`):
+
+```bash
+./update_parallel.ts path/to/app.apk
+```
+
 Apply an update:
 
 ```bash
@@ -48,13 +54,30 @@ Apply an update:
 
 `--registry PATH` reads the download registry from another file (used by the desktop app so downloads land in a writable directory).
 
+`--identify URL DEST [--user-agent UA] [--insecure]` downloads URL to DEST and prints `{"packageName": …}` as the last stdout line (used by the desktop app to fill a new registry entry's App ID).
+
 `--device-info` prints connected phone info (state, serial, manufacturer, model, Android version) as one JSON object; `{"error": …}` on failure.
+
+## Verifying the GUI
+
+Launch the app with a CDP port, then drive and assert on the real page instead of trusting the source:
+
+```bash
+npx electron . --no-sandbox --remote-debugging-port=9222 &
+curl -s http://127.0.0.1:9222/json/list   # take the page's webSocketDebuggerUrl
+```
+
+Send `Runtime.evaluate` over that WebSocket (Node 24 has a global `WebSocket`) to read DOM state, click buttons, and read `#log`/`#status` after a run. Example assertions: `#package-name` does not exist, selecting `Custom APK…` unhides `#custom` with only the APK row, and a preflight against a real APK logs `Checks passed: <id>` with the id taken from the APK. Screenshots for visual checks: `gst-launch-1.0 ximagesrc xid=$(printf 0x%x $W) num-buffers=1 ! videoconvert ! pngenc ! filesink location=shot.png` (window id from `xdotool search --name`).
+
+GUI changes must be verified this way (build first: `make build`); `make typecheck` does not cover runtime DOM wiring.
 
 ## Desktop app
 
 `src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/update_parallel.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core and the desktop shell are compiled by `make build` (`tsc -p tsconfig.build.json` and `tsc -p tsconfig.desktop.json`).
 
 - The GUI copies `app_links.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
+- Custom APK mode has no App ID field: the id is read from the APK. The registry editor (`Edit packages`) still takes an App ID — that one is the registry key, not APK metadata. It is read-only while an existing entry is shown (the key cannot be renamed, only removed and recreated with `New`).
+- `New` leaves App ID empty and read-only; `Save` with an empty id downloads the Download URL (via the core's `--identify`, streaming progress into the log pane) and keys the entry by the package name read from the APK.
 - Before spawning, the GUI prepends `ANDROID_HOME`/`ANDROID_SDK_ROOT` (or `~/Android/Sdk`, `~/Library/Android/sdk`) `platform-tools` and latest `build-tools` plus `/opt/homebrew/bin` and `/usr/local/bin` to `PATH`, because double-clicked apps do not inherit a shell's `PATH`.
 - Installers are unsigned: macOS Gatekeeper blocks them until right-click → Open (or `xattr -d com.apple.quarantine <app>`), Windows SmartScreen warns. `npm run dist:mac` must run on macOS, `dist:win` on Windows (or Linux with wine).
 

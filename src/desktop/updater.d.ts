@@ -20,7 +20,7 @@ interface DeviceInfo {
 
 interface UpdaterApi {
   listPackages(): Promise<Record<string, PackageEntry>>;
-  savePackage(name: string, entry: { url: string; apk: string; userAgent: string; allowUnauthorized: boolean }): Promise<void>;
+  savePackage(name: string, entry: { url: string; apk: string; userAgent: string; allowUnauthorized: boolean }): Promise<string>;
   removePackage(name: string): Promise<void>;
   pickApk(): Promise<string | null>;
   run(options: { packageName: string; apk?: string | undefined; apply: boolean }): Promise<void>;

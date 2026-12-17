@@ -104,18 +104,10 @@ async function openDownloadStream(url: URL, userAgent?: string, allowUnauthorize
   return { stream: response, total: parseContentLength(response.headers['content-length']) };
 }
 
-export async function downloadApk(packageName: string, registryPath: string): Promise<string> {
-  const entry = loadRegistry(registryPath)[packageName];
-  if (!entry || typeof entry.url !== 'string' || typeof entry.apk !== 'string') {
-    throw new UpdateError(`No download link registered for ${packageName}`);
-  }
-  const url = new URL(entry.url);
+export async function downloadToFile(url: URL, apkPath: string, userAgent?: string, allowUnauthorized = false): Promise<void> {
   if (url.protocol !== 'https:') {
     throw new UpdateError('APK downloads must use HTTPS');
   }
-  const userAgent = typeof entry.userAgent === 'string' ? entry.userAgent : undefined;
-  const allowUnauthorized = entry.allowUnauthorized === true;
-  const apkPath = resolve(dirname(registryPath), entry.apk);
   mkdirSync(dirname(apkPath), { recursive: true });
   const temporaryPath = `${apkPath}.${process.pid}.download`;
 
@@ -131,5 +123,16 @@ export async function downloadApk(packageName: string, registryPath: string): Pr
     rmSync(temporaryPath, { force: true });
   }
   console.log(`Downloaded ${apkPath}`);
+}
+
+export async function downloadApk(packageName: string, registryPath: string): Promise<string> {
+  const entry = loadRegistry(registryPath)[packageName];
+  if (!entry || typeof entry.url !== 'string' || typeof entry.apk !== 'string') {
+    throw new UpdateError(`No download link registered for ${packageName}`);
+  }
+  const userAgent = typeof entry.userAgent === 'string' ? entry.userAgent : undefined;
+  const allowUnauthorized = entry.allowUnauthorized === true;
+  const apkPath = resolve(dirname(registryPath), entry.apk);
+  await downloadToFile(new URL(entry.url), apkPath, userAgent, allowUnauthorized);
   return apkPath;
 }

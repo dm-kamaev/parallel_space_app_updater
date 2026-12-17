@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+
 export const PARALLEL_USER = 100;
 export const MAIN_USER = 0;
 
@@ -24,6 +26,14 @@ export class UpdateError extends Error {}
 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function resolveTarget(positionals: string[]): { packageName?: string | undefined; apk?: string | undefined } {
+  const single = positionals.length === 1 ? positionals[0]! : undefined;
+  if (single !== undefined && (single.toLowerCase().endsWith('.apk') || existsSync(single))) {
+    return { apk: single };
+  }
+  return { packageName: positionals[0], apk: positionals[1] };
 }
 
 export function parsePackageDump(text: string, packageName: string): PackageState {
