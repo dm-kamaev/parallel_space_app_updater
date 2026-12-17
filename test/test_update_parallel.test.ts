@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createServer } from 'node:https';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { dataIdentity, parseDeviceProps, parsePackageDump, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
 import { downloadApk, loadRegistry } from '../src/core/download.ts';
 
@@ -57,24 +60,33 @@ test('rejects a registry with an unsupported schema version', (context) => {
   assert.deepEqual(loadRegistry(registryPath), {});
 });
 
+function serveHttps(context: TestContext, handler: (request: IncomingMessage, response: ServerResponse) => void): Promise<string> {
+  const server = createServer(
+    {
+      key: readFileSync(new URL('fixtures/key.pem', import.meta.url)),
+      cert: readFileSync(new URL('fixtures/cert.pem', import.meta.url)),
+    },
+    handler,
+  );
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => {
+      context.after(() => {
+        server.closeAllConnections();
+        server.close();
+      });
+      resolve(`https://127.0.0.1:${(server.address() as AddressInfo).port}`);
+    });
+  });
+}
+
 test('downloads a registered APK into its configured directory', async (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
   const registryPath = join(directory, 'app_links.json');
-  writeFileSync(
-    registryPath,
-    JSON.stringify({
-      version: 1,
-      packages: {
-        'example.app': { url: 'https://example.test/app.apk', apk: 'apks/app.apk' },
-      },
-    }),
-  );
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(Uint8Array.from([1, 2, 3]));
-  context.after(() => {
-    globalThis.fetch = originalFetch;
-    rmSync(directory, { recursive: true, force: true });
+  const base = await serveHttps(context, (_request, response) => {
+    response.end(Buffer.from([1, 2, 3]));
   });
+  writeRegistry(registryPath, { 'example.app': { url: `${base}/app.apk`, apk: 'apks/app.apk', allowUnauthorized: true } });
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
 
   const apkPath = await downloadApk('example.app', registryPath);
   assert.deepEqual(readFileSync(apkPath), Buffer.from([1, 2, 3]));
@@ -112,12 +124,11 @@ test('rejects a download that fails with an HTTP error', async (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
   const registryPath = join(directory, 'app_links.json');
-  writeRegistry(registryPath, { [PACKAGE_NAME]: { url: 'https://example.test/app.apk', apk: 'apks/app.apk' } });
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response('not found', { status: 404 });
-  context.after(() => {
-    globalThis.fetch = originalFetch;
+  const base = await serveHttps(context, (_request, response) => {
+    response.statusCode = 404;
+    response.end('not found');
   });
+  writeRegistry(registryPath, { [PACKAGE_NAME]: { url: `${base}/app.apk`, apk: 'apks/app.apk', allowUnauthorized: true } });
   await assert.rejects(downloadApk(PACKAGE_NAME, registryPath), UpdateError);
 });
 
@@ -129,3 +140,4 @@ test('parses device properties from getprop output', () => {
     android: '14',
   });
 });
+

@@ -69,9 +69,9 @@ function downloadProgress(total: number | undefined): Transform {
   });
 }
 
-function httpsResponse(url: URL, headers: Record<string, string>, redirects = 5): Promise<IncomingMessage> {
+function httpsResponse(url: URL, headers: Record<string, string>, allowUnauthorized: boolean, redirects = 5): Promise<IncomingMessage> {
   return new Promise((resolve, reject) => {
-    const request = httpsGet(url, { rejectUnauthorized: false, headers }, (response) => {
+    const request = httpsGet(url, { rejectUnauthorized: !allowUnauthorized, headers }, (response) => {
       const status = response.statusCode ?? 0;
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume();
@@ -84,40 +84,24 @@ function httpsResponse(url: URL, headers: Record<string, string>, redirects = 5)
           reject(new UpdateError('APK redirects must use HTTPS'));
           return;
         }
-        resolve(httpsResponse(next, headers, redirects - 1));
+        resolve(httpsResponse(next, headers, allowUnauthorized, redirects - 1));
         return;
       }
       resolve(response);
     });
-    request.on('error', reject);
+    request.on('error', (error) => reject(new UpdateError(`Download failed: ${error.message}`)));
   });
 }
 
 async function openDownloadStream(url: URL, userAgent?: string, allowUnauthorized = false): Promise<{ stream: Readable; total: number | undefined }> {
   const headers: Record<string, string> = userAgent ? { 'user-agent': userAgent } : {};
-  if (allowUnauthorized) {
-    const response = await httpsResponse(url, headers);
-    const status = response.statusCode ?? 0;
-    if (status !== 200) {
-      response.resume();
-      throw new UpdateError(`Download failed: HTTP ${status}`);
-    }
-    return { stream: response, total: parseContentLength(response.headers['content-length']) };
+  const response = await httpsResponse(url, headers, allowUnauthorized);
+  const status = response.statusCode ?? 0;
+  if (status !== 200) {
+    response.resume();
+    throw new UpdateError(`Download failed: HTTP ${status}`);
   }
-  let response: Response;
-  try {
-    response = await fetch(url, { headers });
-  } catch (error) {
-    const cause = error instanceof Error && error.cause instanceof Error ? `: ${error.cause.message}` : '';
-    throw new UpdateError(`Download failed${cause}`);
-  }
-  if (!response.ok) {
-    throw new UpdateError(`Download failed: HTTP ${response.status}`);
-  }
-  if (!response.body) {
-    throw new UpdateError('Download response has no body');
-  }
-  return { stream: Readable.from(response.body), total: parseContentLength(response.headers.get('content-length')) };
+  return { stream: response, total: parseContentLength(response.headers['content-length']) };
 }
 
 export async function downloadApk(packageName: string, registryPath: string): Promise<string> {
