@@ -1,0 +1,94 @@
+export const PARALLEL_USER = 100;
+export const MAIN_USER = 0;
+
+export interface UserState {
+  [key: string]: string | undefined;
+}
+
+export interface PackageState {
+  versionCode: number;
+  codePath: string;
+  splits: string[];
+  users: Record<number, UserState>;
+}
+
+export class UpdateError extends Error {}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function parsePackageDump(text: string, packageName: string): PackageState {
+  const match = new RegExp(`^  Package \\[${escapeRegExp(packageName)}\\].*$`, 'm').exec(text);
+  if (!match) {
+    throw new UpdateError(`Package is not installed: ${packageName}`);
+  }
+  let section = text.slice(match.index);
+  const nextPackage = /^ {2}Package \[/m.exec(section.slice(match[0].length));
+  if (nextPackage) {
+    section = section.slice(0, match[0].length + nextPackage.index);
+  }
+
+  const version = /^ {4}versionCode=(\d+)/m.exec(section);
+  const codePath = /^ {4}codePath=(.+)$/m.exec(section);
+  const splits = /^ {4}splits=\[([^\]]*)\]/m.exec(section);
+  if (!version || !codePath || !splits) {
+    throw new UpdateError(`Cannot parse package details: ${packageName}`);
+  }
+
+  const users: Record<number, UserState> = {};
+  const userPattern = /^ {4}User (\d+): /gm;
+  let userMatch: RegExpExecArray | null;
+  while ((userMatch = userPattern.exec(section)) !== null) {
+    const blockStart = userPattern.lastIndex;
+    const remainder = section.slice(blockStart);
+    const blockEnd = remainder.search(/^ {4}User \d+:|^Queries:/m);
+    const block = blockEnd === -1 ? remainder : remainder.slice(0, blockEnd);
+    const values: UserState = {};
+    for (const value of block.matchAll(/(\w+)=([^\s]+)/g)) {
+      values[value[1]!] = value[2]!;
+    }
+    users[Number(userMatch[1])] = values;
+  }
+
+  return {
+    versionCode: Number(version[1]),
+    codePath: codePath[1]!.trim(),
+    splits: splits[1]!.split(',').map((split) => split.trim()),
+    users,
+  };
+}
+
+export function validateInitialState(state: PackageState, packageName: string, newVersion: number): void {
+  const parallel = state.users[PARALLEL_USER];
+  if (!parallel || parallel['installed'] !== 'true') {
+    throw new UpdateError(`${packageName} is not installed in Parallel Space (user ${PARALLEL_USER})`);
+  }
+  if (state.users[MAIN_USER]?.['installed'] === 'true') {
+    throw new UpdateError(`Refusing to erase existing main-space data for ${packageName}`);
+  }
+  if (parallel['dataDir'] !== `/data/user/${PARALLEL_USER}/${packageName}`) {
+    throw new UpdateError('Parallel Space data directory is missing or unexpected');
+  }
+  if (newVersion < state.versionCode) {
+    throw new UpdateError(`Refusing downgrade from ${state.versionCode} to ${newVersion}`);
+  }
+}
+
+export function validateSplitSupport(state: PackageState, nativeCodes: string[]): void {
+  if (state.splits.some((split) => split !== 'base' && split !== 'config.arm64_v8a')) {
+    throw new UpdateError('Only base and config.arm64_v8a splits are supported');
+  }
+  if (state.splits.includes('config.arm64_v8a') && !nativeCodes.includes('arm64-v8a')) {
+    throw new UpdateError('New APK lacks ARM64 libraries required to replace the ABI split');
+  }
+}
+
+export function dataIdentity(state: PackageState): Array<string | undefined> {
+  const user = state.users[PARALLEL_USER]!;
+  return [user['dataDir'], user['ceDataInode'], user['deDataInode']];
+}
+
+export function sameCertificates(left: Set<string>, right: Set<string>): boolean {
+  return left.size === right.size && Array.from(left).every((digest) => right.has(digest));
+}

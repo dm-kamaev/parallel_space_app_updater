@@ -1,0 +1,81 @@
+import { existsSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { deviceState, getAirplaneMode, installApk, packageState, pullApk, setAirplaneMode, uninstallMainUser } from './adb.ts';
+import { apkInfo, certificateDigests } from './apk.ts';
+import { dataIdentity, sameCertificates, UpdateError, validateInitialState, validateSplitSupport } from './core.ts';
+import { downloadApk } from './download.ts';
+import { requireTools } from './exec.ts';
+
+export async function update(packageName: string, apk: string | undefined, apply: boolean, registryPath: string): Promise<void> {
+  requireTools(['adb', 'aapt', 'apksigner']);
+  if (deviceState() !== 'device') {
+    throw new UpdateError('Connect exactly one authorized Android device');
+  }
+  const apkPath = apk === undefined ? await downloadApk(packageName, registryPath) : resolve(apk);
+  if (!existsSync(apkPath) || !statSync(apkPath).isFile()) {
+    throw new UpdateError(`APK does not exist: ${apkPath}`);
+  }
+
+  const info = apkInfo(apkPath);
+  if (info.packageName !== packageName) {
+    throw new UpdateError(`APK package is ${info.packageName}, expected ${packageName}`);
+  }
+  const before = packageState(packageName);
+  validateInitialState(before, packageName, info.versionCode);
+  validateSplitSupport(before, info.nativeCodes);
+
+  const directory = mkdtempSync(join(tmpdir(), 'parallel-update-'));
+  try {
+    const installedApk = join(directory, 'installed.apk');
+    pullApk(`${before.codePath}/base.apk`, installedApk);
+    if (!sameCertificates(certificateDigests(installedApk), certificateDigests(apkPath))) {
+      throw new UpdateError('APK signing certificate differs from the installed app');
+    }
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+
+  console.log(`Checks passed: ${packageName} ${before.versionCode} -> ${info.versionCode}`);
+  if (!apply) {
+    console.log('Read-only mode; rerun with --apply to update');
+    return;
+  }
+
+  const originalAirplane = getAirplaneMode();
+  let airplaneChanged = false;
+  let installAttempted = false;
+  let mainRemoved = false;
+  try {
+    if (originalAirplane === '0') {
+      airplaneChanged = true;
+      await setAirplaneMode(true);
+    }
+    installAttempted = true;
+    installApk(apkPath);
+    uninstallMainUser(packageName);
+    mainRemoved = true;
+    const after = packageState(packageName);
+    validateInitialState(after, packageName, info.versionCode);
+    if (after.splits.length !== 1 || after.splits[0] !== 'base') {
+      throw new UpdateError('Update did not remove the obsolete split APKs');
+    }
+    if (after.versionCode !== info.versionCode) {
+      throw new UpdateError(`Installed version is ${after.versionCode}, expected ${info.versionCode}`);
+    }
+    if (JSON.stringify(dataIdentity(after)) !== JSON.stringify(dataIdentity(before))) {
+      throw new UpdateError('Parallel Space data directory changed; app data may have been reset');
+    }
+    console.log(`Updated ${packageName}; main space removed and Parallel Space data preserved`);
+  } finally {
+    if (installAttempted && !mainRemoved) {
+      const result = uninstallMainUser(packageName, false);
+      if (!result.includes('Success')) {
+        console.error('WARNING: remove the temporarily installed main-space app manually');
+      }
+    }
+    if (airplaneChanged) {
+      await setAirplaneMode(false);
+    }
+  }
+}

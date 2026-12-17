@@ -1,0 +1,44 @@
+import { setTimeout as delay } from 'node:timers/promises';
+import type { PackageState } from './core.ts';
+import { MAIN_USER, parsePackageDump, UpdateError } from './core.ts';
+import { run } from './exec.ts';
+
+export function deviceState(): string {
+  return run(['adb', 'get-state']).trim();
+}
+
+export function pullApk(remotePath: string, localPath: string): void {
+  run(['adb', 'pull', remotePath, localPath]);
+}
+
+export function installApk(apkPath: string): void {
+  run(['adb', 'install', '-r', apkPath]);
+}
+
+export function uninstallMainUser(packageName: string, check = true): string {
+  return run(['adb', 'shell', 'pm', 'uninstall', '--user', String(MAIN_USER), packageName], check);
+}
+
+export function packageState(packageName: string): PackageState {
+  return parsePackageDump(run(['adb', 'shell', 'dumpsys', 'package', packageName]), packageName);
+}
+
+export function getAirplaneMode(): string {
+  const value = run(['adb', 'shell', 'settings', 'get', 'global', 'airplane_mode_on']).trim();
+  if (value !== '0' && value !== '1') {
+    throw new UpdateError('Cannot read airplane mode state');
+  }
+  return value;
+}
+
+export async function setAirplaneMode(enabled: boolean): Promise<void> {
+  run(['adb', 'shell', 'cmd', 'connectivity', 'airplane-mode', enabled ? 'enable' : 'disable']);
+  const expected = enabled ? '1' : '0';
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (run(['adb', 'shell', 'settings', 'get', 'global', 'airplane_mode_on']).trim() === expected) {
+      return;
+    }
+    await delay(250);
+  }
+  throw new UpdateError(`Airplane mode did not change to ${expected}`);
+}

@@ -1,0 +1,20 @@
+appId: dev.parallel-space-updater
+productName: Parallel Space Updater
+directories:
+  output: release
+files:
+  - src/desktop/**/*
+  - dist/**/*
+  - app_links.json
+asar: false
+linux:
+  target: [AppImage]
+  category: Utility
+mac:
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  identity: null
+win:
+  target: [nsis]
+  signExecutable: false

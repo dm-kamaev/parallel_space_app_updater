@@ -1,17 +1,40 @@
 {
   "name": "parallel-space-updater",
+  "version": "1.0.0",
+  "description": "Updates apps installed in Honor Parallel Space",
   "private": true,
   "type": "module",
+  "main": "src/desktop/main.js",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "start": "node update_parallel.ts",
-    "test": "node --test test_update_parallel.test.ts",
-    "typecheck": "tsc --noEmit"
+    "start": "make app",
+    "test": "make test",
+    "typecheck": "make typecheck",
+    "lint": "make lint",
+    "app": "make app",
+    "dist": "make dist",
+    "dist:linux": "make dist-linux",
+    "dist:mac": "make dist-mac",
+    "dist:win": "make dist-win"
   },
   "devDependencies": {
+    "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
-    "typescript": "^7.0.2"
+    "@typescript-eslint/eslint-plugin": "^8.76.0",
+    "@typescript-eslint/parser": "^8.76.0",
+    "@typescript/native": "npm:typescript@^7.0.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-n": "^18.6.0",
+    "eslint-plugin-new-with-error": "^6.0.0",
+    "eslint-plugin-no-unsafe-regex": "^1.0.0",
+    "eslint-plugin-prettier": "^5.5.7",
+    "eslint-plugin-promise": "^7.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }

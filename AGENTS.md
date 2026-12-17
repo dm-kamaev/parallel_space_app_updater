@@ -6,9 +6,26 @@ Updates apps installed only in Honor Parallel Space (`user 100`) by temporarily 
 
 ```bash
 npm install
-npm test
-npm run typecheck
+make typecheck
+make lint
+make test
 ```
+
+Run the desktop app (builds the core, opens an Electron window):
+
+```bash
+make app
+```
+
+Build installers into `release/` (AppImage on Linux, dmg on macOS, NSIS on Windows):
+
+```bash
+make dist
+make dist-mac    # run on macOS
+make dist-win    # run on Windows
+```
+
+All `package.json` scripts (`npm test`, `npm run typecheck`, `npm run app`, `npm run dist`, …) are thin wrappers over these `make` targets.
 
 Read-only preflight with automatic download:
 
@@ -29,6 +46,16 @@ Apply an update:
 ./update_parallel.ts PACKAGE path/to/app.apk --apply
 ```
 
+`--registry PATH` reads the download registry from another file (used by the desktop app so downloads land in a writable directory).
+
+## Desktop app
+
+`src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/update_parallel.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core is compiled by `make build` (`tsc -p tsconfig.build.json`).
+
+- The GUI copies `app_links.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
+- Before spawning, the GUI prepends `ANDROID_HOME`/`ANDROID_SDK_ROOT` (or `~/Android/Sdk`, `~/Library/Android/sdk`) `platform-tools` and latest `build-tools` plus `/opt/homebrew/bin` and `/usr/local/bin` to `PATH`, because double-clicked apps do not inherit a shell's `PATH`.
+- Installers are unsigned: macOS Gatekeeper blocks them until right-click → Open (or `xattr -d com.apple.quarantine <app>`), Windows SmartScreen warns. `npm run dist:mac` must run on macOS, `dist:win` on Windows (or Linux with wine).
+
 ## Requirements
 
 - Node.js 24 or newer; TypeScript runs directly without a build step.
@@ -38,19 +65,27 @@ Apply an update:
 
 ## Project files
 
-- `update_parallel.ts`: CLI, downloads, package validation, installation, cleanup, and data-preservation checks.
-- `test_update_parallel.test.ts`: Node built-in test suite.
+- `update_parallel.ts`: CLI entry (argument parsing and default registry path).
+- `src/`: layered core — `core.ts` (pure parsing/validation), `exec.ts` (process runner), `adb.ts` and `apk.ts` (device/APK adapters), `download.ts` (registry and HTTPS downloads), `update.ts` (orchestration).
+- `test/test_update_parallel.test.ts`: Node built-in test suite.
 - `app_links.json`: package-to-APK download registry.
 - `apks/`: downloaded APK storage; APK files are git-ignored.
+- `Makefile`: all build, test, run, and package commands.
+- `src/desktop/`: Electron app (`main.js`, `preload.cjs`, `index.html`, `renderer.js`), plain JavaScript, no bundler.
+- `electron-builder.yml`: installer targets; output goes to `release/`.
+- `tsconfig.build.json`: emits the core to `dist/` for the packaged app.
+- `dist/`, `release/`: build outputs, git-ignored.
 
 ## Download registry
 
-Each entry contains `url` and `apk`. Optional fields:
+The file is a versioned envelope: a top-level `version` (currently `1`) and a `packages` object keyed by package name. An unknown or missing `version` fails the download.
+
+Each package entry contains `url` and `apk`. Optional fields:
 
 - `userAgent`: custom HTTP User-Agent required by the CDN.
 - `allowUnauthorized`: disables TLS verification for this entry only. Use only when required by the CDN. APK signing-certificate matching remains mandatory.
 
-Omitting the APK argument always downloads a fresh copy. Downloads stream to a temporary file and are renamed only after completion.
+Omitting the APK argument always downloads a fresh copy. Downloads stream to a temporary file and are renamed only after completion. Progress is logged to stdout in 10% steps, or every 10 MB when the server sends no Content-Length.
 
 ## Safety invariants
 

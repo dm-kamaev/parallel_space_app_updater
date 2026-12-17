@@ -1,0 +1,54 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Parallel Space Updater</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; font: 14px/1.5 system-ui, sans-serif;
+    background: #1c1c1e; color: #f5f5f7;
+  }
+  .row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; flex-wrap: wrap; }
+  .row[hidden] { display: none; }
+  label { min-width: 96px; color: #98989d; }
+  select, input {
+    flex: 1; min-width: 200px; padding: 6px 8px; border: 1px solid #48484a;
+    border-radius: 6px; background: #2c2c2e; color: inherit; font: inherit;
+  }
+  button {
+    padding: 7px 16px; border: 0; border-radius: 6px; background: #0a84ff;
+    color: #fff; font: inherit; cursor: pointer;
+  }
+  button.secondary { background: #48484a; }
+  button:disabled { opacity: 0.4; cursor: default; }
+  #status { color: #98989d; }
+  #log {
+    margin: 0; padding: 10px; height: 340px; overflow: auto; border-radius: 6px;
+    background: #000; color: #d1d1d6; font: 12px/1.5 ui-monospace, monospace;
+    white-space: pre-wrap; word-break: break-all;
+  }
+</style>
+</head>
+<body>
+  <div class="row">
+    <label for="package">Package</label>
+    <select id="package"></select>
+  </div>
+  <div class="row" id="custom" hidden>
+    <label for="package-name">App ID</label>
+    <input id="package-name" placeholder="com.example.app">
+    <label for="apk">APK file</label>
+    <input id="apk" placeholder="/path/to/app.apk">
+    <button id="browse" class="secondary">Browse…</button>
+  </div>
+  <div class="row">
+    <button id="preflight" class="secondary">Preflight</button>
+    <button id="update">Update</button>
+    <span id="status">Idle</span>
+  </div>
+  <pre id="log"></pre>
+  <script src="renderer.js"></script>
+</body>
+</html>
