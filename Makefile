@@ -9,12 +9,13 @@ lint:
 # thresholds sit just under the current 70.6/67.3/81.3 coverage so regressions fail
 test:
 	node --test --experimental-test-coverage \
-		--test-coverage-include=src/**/*.ts --test-coverage-include=update_parallel.ts \
+		--test-coverage-include=src/core/**/*.ts --test-coverage-include=update_parallel.ts \
 		--test-coverage-lines=70 --test-coverage-branches=49 --test-coverage-functions=79 \
 		test/test_update_parallel.test.ts
 
 build:
 	npx tsc -p tsconfig.build.json
+	npx tsc -p tsconfig.desktop.json
 
 # --no-sandbox: node_modules chrome-sandbox is not setuid for unprivileged dev users; packaged builds are unaffected
 app: build

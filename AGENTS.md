@@ -48,9 +48,11 @@ Apply an update:
 
 `--registry PATH` reads the download registry from another file (used by the desktop app so downloads land in a writable directory).
 
+`--device-info` prints connected phone info (state, serial, manufacturer, model, Android version) as one JSON object; `{"error": …}` on failure.
+
 ## Desktop app
 
-`src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/update_parallel.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core is compiled by `make build` (`tsc -p tsconfig.build.json`).
+`src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/update_parallel.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core and the desktop shell are compiled by `make build` (`tsc -p tsconfig.build.json` and `tsc -p tsconfig.desktop.json`).
 
 - The GUI copies `app_links.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
 - Before spawning, the GUI prepends `ANDROID_HOME`/`ANDROID_SDK_ROOT` (or `~/Android/Sdk`, `~/Library/Android/sdk`) `platform-tools` and latest `build-tools` plus `/opt/homebrew/bin` and `/usr/local/bin` to `PATH`, because double-clicked apps do not inherit a shell's `PATH`.
@@ -66,12 +68,12 @@ Apply an update:
 ## Project files
 
 - `update_parallel.ts`: CLI entry (argument parsing and default registry path).
-- `src/`: layered core — `core.ts` (pure parsing/validation), `exec.ts` (process runner), `adb.ts` and `apk.ts` (device/APK adapters), `download.ts` (registry and HTTPS downloads), `update.ts` (orchestration).
+- `src/core/`: layered core — `core.ts` (pure parsing/validation), `exec.ts` (process runner), `adb.ts` and `apk.ts` (device/APK adapters), `download.ts` (registry and HTTPS downloads), `update.ts` (orchestration).
 - `test/test_update_parallel.test.ts`: Node built-in test suite.
 - `app_links.json`: package-to-APK download registry.
 - `apks/`: downloaded APK storage; APK files are git-ignored.
 - `Makefile`: all build, test, run, and package commands.
-- `src/desktop/`: Electron app (`main.js`, `preload.cjs`, `index.html`, `renderer.js`), plain JavaScript, no bundler.
+- `src/desktop/`: Electron app (`main.ts`, `preload.cts`, `index.html`, `renderer.ts`), TypeScript compiled in place to `main.js`/`preload.cjs`/`renderer.js` by `make build`, no bundler; the emitted files are git-ignored.
 - `electron-builder.yml`: installer targets; output goes to `release/`.
 - `tsconfig.build.json`: emits the core to `dist/` for the packaged app.
 - `dist/`, `release/`: build outputs, git-ignored.

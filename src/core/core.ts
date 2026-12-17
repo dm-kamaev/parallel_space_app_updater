@@ -12,6 +12,14 @@ export interface PackageState {
   users: Record<number, UserState>;
 }
 
+export interface DeviceInfo {
+  state: string;
+  serial: string;
+  manufacturer: string;
+  model: string;
+  android: string;
+}
+
 export class UpdateError extends Error {}
 
 function escapeRegExp(value: string): string {
@@ -91,4 +99,16 @@ export function dataIdentity(state: PackageState): Array<string | undefined> {
 
 export function sameCertificates(left: Set<string>, right: Set<string>): boolean {
   return left.size === right.size && Array.from(left).every((digest) => right.has(digest));
+}
+
+export function parseDeviceProps(getpropOutput: string): Pick<DeviceInfo, 'manufacturer' | 'model' | 'android'> {
+  const props = new Map<string, string>();
+  for (const match of getpropOutput.matchAll(/^\[(.+?)]: \[(.*)\]$/gm)) {
+    props.set(match[1]!, match[2]!);
+  }
+  return {
+    manufacturer: props.get('ro.product.manufacturer') ?? '',
+    model: props.get('ro.product.model') ?? '',
+    android: props.get('ro.build.version.release') ?? '',
+  };
 }

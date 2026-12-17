@@ -2,6 +2,7 @@
   "compilerOptions": {
     "module": "nodenext",
     "target": "es2024",
+    "lib": ["es2024", "dom"],
     "types": ["node"],
     "strict": true,
     "noUncheckedIndexedAccess": true,
@@ -18,5 +19,5 @@
     "verbatimModuleSyntax": true,
     "skipLibCheck": true
   },
-  "include": ["*.ts", "src/**/*.ts", "test/**/*.ts"]
+  "include": ["*.ts", "src/**/*.ts", "src/**/*.cts", "test/**/*.ts"]
 }

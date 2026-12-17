@@ -2,3 +2,5 @@ node_modules/
 apks/*.apk
 dist/
 release/
+src/desktop/*.js
+src/desktop/*.cjs

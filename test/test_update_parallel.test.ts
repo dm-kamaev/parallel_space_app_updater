@@ -3,8 +3,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { dataIdentity, parsePackageDump, UpdateError, validateInitialState, validateSplitSupport } from '../src/core.ts';
-import { downloadApk, loadRegistry } from '../src/download.ts';
+import { dataIdentity, parseDeviceProps, parsePackageDump, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
+import { downloadApk, loadRegistry } from '../src/core/download.ts';
 
 const PACKAGE_NAME = 'example.app';
 const DUMP = `Packages:
@@ -119,4 +119,13 @@ test('rejects a download that fails with an HTTP error', async (context) => {
     globalThis.fetch = originalFetch;
   });
   await assert.rejects(downloadApk(PACKAGE_NAME, registryPath), UpdateError);
+});
+
+test('parses device properties from getprop output', () => {
+  const output = ['[ro.product.manufacturer]: [samsung]', '[ro.product.model]: [SM-G991B]', '[ro.build.version.release]: [14]', '[ro.build.version.sdk]: [34]'].join('\n');
+  assert.deepEqual(parseDeviceProps(output), {
+    manufacturer: 'samsung',
+    model: 'SM-G991B',
+    android: '14',
+  });
 });

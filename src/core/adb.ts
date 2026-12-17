@@ -1,10 +1,17 @@
 import { setTimeout as delay } from 'node:timers/promises';
-import type { PackageState } from './core.ts';
-import { MAIN_USER, parsePackageDump, UpdateError } from './core.ts';
-import { run } from './exec.ts';
+import type { DeviceInfo, PackageState } from './core.ts';
+import { MAIN_USER, parseDeviceProps, parsePackageDump, UpdateError } from './core.ts';
+import { requireTools, run } from './exec.ts';
 
 export function deviceState(): string {
   return run(['adb', 'get-state']).trim();
+}
+
+export function deviceInfo(): DeviceInfo {
+  requireTools(['adb']);
+  const state = run(['adb', 'get-state'], false).trim() || 'none';
+  const serial = run(['adb', 'get-serialno'], false).trim();
+  return { state, serial, ...parseDeviceProps(run(['adb', 'shell', 'getprop'], false)) };
 }
 
 export function pullApk(remotePath: string, localPath: string): void {

@@ -22,7 +22,7 @@
     color: #fff; font: inherit; cursor: pointer;
   }
   button.secondary { background: #e5e5ea; color: #1c1c1e; }
-  button.danger { background: #ff453a; }
+  button.danger { background: #ff453a; margin-left: auto; }
   button:disabled { opacity: 0.4; cursor: default; }
   details { margin-bottom: 10px; }
   summary { cursor: pointer; color: #6e6e73; user-select: none; }
@@ -30,6 +30,8 @@
   .check { display: flex; gap: 6px; align-items: center; color: #6e6e73; min-width: 0; }
   .check input { flex: none; min-width: 0; }
   #status { color: #6e6e73; }
+  #device.missing { color: #ff453a; }
+  #version { margin-top: 8px; color: #6e6e73; font-size: 12px; text-align: right; }
   #log {
     margin: 0; padding: 10px; height: 340px; overflow: auto; border-radius: 6px;
     background: #fff; color: #1c1c1e; border: 1px solid #d1d1d6;
@@ -39,6 +41,10 @@
 </style>
 </head>
 <body>
+  <div class="row">
+    <label>Phone</label>
+    <span id="device">Looking…</span>
+  </div>
   <div class="row">
     <label for="package">Package</label>
     <select id="package"></select>
@@ -71,12 +77,15 @@
     </div>
     <div class="row">
       <label class="check"><input id="edit-tls" type="checkbox"> Skip TLS verification</label>
+    </div>
+    <div class="row">
       <button id="edit-save">Save</button>
-      <button id="edit-remove" class="danger">Remove</button>
       <button id="edit-new" class="secondary">New</button>
+      <button id="edit-remove" class="danger">Remove</button>
     </div>
   </details>
   <pre id="log"></pre>
-  <script src="renderer.js"></script>
+  <div id="version"></div>
+  <script type="module" src="renderer.js"></script>
 </body>
 </html>

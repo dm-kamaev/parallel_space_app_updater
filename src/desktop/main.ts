@@ -1,0 +1,201 @@
+import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import { spawn } from 'node:child_process';
+import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, '..', '..');
+const coreScript = join(root, 'dist', 'update_parallel.js');
+const bundledRegistry = join(root, 'app_links.json');
+
+let mainWindow: BrowserWindow | null = null;
+let running = false;
+
+function registryPath(): string {
+  return join(app.getPath('userData'), 'app_links.json');
+}
+
+function ensureRegistry(): string {
+  const target = registryPath();
+  if (!existsSync(target)) {
+    copyFileSync(bundledRegistry, target);
+  }
+  return target;
+}
+
+function readRegistry(): Registry {
+  return JSON.parse(readFileSync(ensureRegistry(), 'utf8')) as Registry;
+}
+
+function writeRegistry(registry: Registry): void {
+  writeFileSync(registryPath(), JSON.stringify(registry, null, 2));
+}
+
+function savePackage(_event: IpcMainInvokeEvent, payload: unknown): void {
+  if (running) {
+    throw new Error('An update is running');
+  }
+  const { name, entry } = payload as { name?: unknown; entry?: unknown };
+  if (typeof name !== 'string' || !name.trim()) {
+    throw new Error('App ID required');
+  }
+  if (typeof entry !== 'object' || entry === null) {
+    throw new Error('Download URL required');
+  }
+  const fields = entry as { url?: unknown; apk?: unknown; userAgent?: unknown; allowUnauthorized?: unknown };
+  if (typeof fields.url !== 'string') {
+    throw new Error('Download URL required');
+  }
+  let url: URL;
+  try {
+    url = new URL(fields.url);
+  } catch {
+    throw new Error('Download URL required');
+  }
+  if (url.protocol !== 'https:') {
+    throw new Error('Download URL must use HTTPS');
+  }
+  if (typeof fields.apk !== 'string' || !fields.apk.trim()) {
+    throw new Error('Storage path required');
+  }
+  const saved: PackageEntry = { url: fields.url, apk: fields.apk };
+  if (typeof fields.userAgent === 'string' && fields.userAgent.trim()) {
+    saved.userAgent = fields.userAgent;
+  }
+  if (fields.allowUnauthorized === true) {
+    saved.allowUnauthorized = true;
+  }
+  const registry = readRegistry();
+  registry.packages[name.trim()] = saved;
+  writeRegistry(registry);
+}
+
+function removePackage(_event: IpcMainInvokeEvent, name: unknown): void {
+  if (running) {
+    throw new Error('An update is running');
+  }
+  if (typeof name !== 'string') {
+    throw new Error(`Unknown package: ${String(name)}`);
+  }
+  const registry = readRegistry();
+  if (!(name in registry.packages)) {
+    throw new Error(`Unknown package: ${name}`);
+  }
+  delete registry.packages[name];
+  writeRegistry(registry);
+}
+
+function toolPaths(): string[] {
+  const home = app.getPath('home');
+  const sdk = [process.env['ANDROID_HOME'], process.env['ANDROID_SDK_ROOT'], join(home, 'Android', 'Sdk'), join(home, 'Library', 'Android', 'sdk')].find((path) => path && existsSync(path));
+  const dirs: string[] = [];
+  if (sdk) {
+    dirs.push(join(sdk, 'platform-tools'));
+    try {
+      const versions = readdirSync(join(sdk, 'build-tools')).sort().reverse();
+      if (versions.length > 0) {
+        dirs.push(join(sdk, 'build-tools', versions[0]!));
+      }
+    } catch {
+      // no build-tools directory; the CLI will report the missing tool
+    }
+  }
+  dirs.push('/opt/homebrew/bin', '/usr/local/bin');
+  return dirs;
+}
+
+function childEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env };
+  env['ELECTRON_RUN_AS_NODE'] = '1';
+  env['PATH'] = [...toolPaths(), process.env['PATH'] ?? ''].join(delimiter);
+  return env;
+}
+
+function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
+  if (running) {
+    return;
+  }
+  running = true;
+  const send = (line: unknown) => event.sender.send('log', String(line));
+  const finish = (code: number) => {
+    running = false;
+    event.sender.send('exit', code);
+  };
+  try {
+    const { packageName, apk, apply } = options as { packageName?: unknown; apk?: unknown; apply?: unknown };
+    if (typeof packageName !== 'string' || !packageName) {
+      throw new Error('Package name required');
+    }
+    const args = [coreScript, '--registry', ensureRegistry()];
+    if (apply) {
+      args.push('--apply');
+    }
+    args.push(packageName);
+    if (typeof apk === 'string' && apk) {
+      args.push(apk);
+    }
+    const child = spawn(process.execPath, args, { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+    for (const stream of [child.stdout, child.stderr]) {
+      if (!stream) {
+        continue;
+      }
+      const reader = createInterface({ input: stream });
+      reader.on('line', send);
+    }
+    child.on('error', (error) => send(error.message));
+    child.on('close', (code) => finish(code ?? 1));
+  } catch (error) {
+    send(error instanceof Error ? error.message : String(error));
+    finish(1);
+  }
+}
+
+function createWindow(): void {
+  mainWindow = new BrowserWindow({
+    width: 760,
+    height: 640,
+    backgroundColor: '#f5f5f7',
+    webPreferences: {
+      preload: join(here, 'preload.cjs'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+  mainWindow.loadFile(join(here, 'index.html'));
+}
+
+// Electron withholds `ready` until the ESM entry finishes evaluating, so a top-level `await app.whenReady()` here would deadlock.
+app.on('ready', () => {
+  ipcMain.handle('registry:list', () => readRegistry().packages);
+  ipcMain.handle('registry:save', savePackage);
+  ipcMain.handle('registry:remove', removePackage);
+  ipcMain.handle('pick-apk', async () => {
+    const result = await dialog.showOpenDialog(mainWindow!, {
+      properties: ['openFile'],
+      filters: [{ name: 'APK', extensions: ['apk'] }],
+    });
+    return result.canceled ? null : (result.filePaths[0] ?? null);
+  });
+  ipcMain.handle('run-update', runUpdate);
+  ipcMain.handle('device-info', async () => {
+    try {
+      const stdout = await new Promise<string>((resolve, reject) => {
+        const child = spawn(process.execPath, [coreScript, '--device-info'], { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+        let out = '';
+        let err = '';
+        child.stdout.on('data', (chunk: Buffer) => (out += chunk));
+        child.stderr.on('data', (chunk: Buffer) => (err += chunk));
+        child.on('error', reject);
+        child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || `device-info exited with ${code}`))));
+      });
+      return JSON.parse(stdout) as DeviceInfo;
+    } catch (error) {
+      return { error: error instanceof Error ? error.message : String(error) } as DeviceInfo;
+    }
+  });
+  createWindow();
+});
+
+app.on('window-all-closed', () => app.quit());
