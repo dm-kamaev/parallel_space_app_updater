@@ -11,6 +11,7 @@
   "scripts": {
     "start": "make app",
     "test": "make test",
+    "ci": "make ci",
     "typecheck": "make typecheck",
     "lint": "make lint",
     "app": "make app",

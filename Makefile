@@ -1,4 +1,6 @@
-.PHONY: typecheck lint test app dist dist-linux dist-mac dist-win
+.PHONY: ci typecheck lint test app dist dist-linux dist-mac dist-win
+
+ci: typecheck lint test
 
 typecheck:
 	npx tsc --noEmit
