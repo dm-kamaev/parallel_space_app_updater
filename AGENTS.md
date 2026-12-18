@@ -84,6 +84,7 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 - The `Space` select is filled from the core's `--users` (retried every 5 s until the device answers); `Auto` runs without `--user` (auto-detect), a concrete pick passes `--user N` to the run.
 - Custom APK mode has no App ID field: the id is read from the APK. The registry editor (`Edit packages`) still takes an App ID — that one is the registry key, not APK metadata. It is read-only while an existing entry is shown (the key cannot be renamed, only removed and recreated with `New`).
 - `New` leaves App ID empty and read-only; `Save` with an empty id downloads the Download URL (via the core's `--identify`, streaming progress into the log pane) and keys the entry by the package name read from the APK.
+- The editor has no Storage path field: `Save` derives the registry `apk` value from the Download URL filename as `apks/<name>.apk` (`src/desktop/storage.ts`).
 - Before spawning, the GUI prepends `ANDROID_HOME`/`ANDROID_SDK_ROOT` (or `~/Android/Sdk`, `~/Library/Android/sdk`) `platform-tools` and latest `build-tools` plus `/opt/homebrew/bin` and `/usr/local/bin` to `PATH`, because double-clicked apps do not inherit a shell's `PATH`.
 - Installers are unsigned: macOS Gatekeeper blocks them until right-click → Open (or `xattr -d com.apple.quarantine <app>`), Windows SmartScreen warns. `npm run dist:mac` must run on macOS, `dist:win` on Windows (or Linux with wine).
 

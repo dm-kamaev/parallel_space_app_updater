@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } fr
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { apkStoragePath } from './storage.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -87,7 +88,7 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
   if (typeof entry !== 'object' || entry === null) {
     throw new Error('Download URL required');
   }
-  const fields = entry as { url?: unknown; apk?: unknown; userAgent?: unknown; allowUnauthorized?: unknown };
+  const fields = entry as { url?: unknown; userAgent?: unknown; allowUnauthorized?: unknown };
   if (typeof fields.url !== 'string') {
     throw new Error('Download URL required');
   }
@@ -100,10 +101,7 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
   if (url.protocol !== 'https:') {
     throw new Error('Download URL must use HTTPS');
   }
-  if (typeof fields.apk !== 'string' || !fields.apk.trim()) {
-    throw new Error('Storage path required');
-  }
-  const saved: PackageEntry = { url: fields.url, apk: fields.apk };
+  const saved: PackageEntry = { url: fields.url, apk: apkStoragePath(url) };
   if (typeof fields.userAgent === 'string' && fields.userAgent.trim()) {
     saved.userAgent = fields.userAgent;
   }
@@ -112,7 +110,7 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
   }
   let packageName = name.trim();
   if (!packageName) {
-    packageName = await identifyPackage(event, url, resolve(dirname(registryPath()), fields.apk), saved.userAgent, saved.allowUnauthorized === true);
+    packageName = await identifyPackage(event, url, resolve(dirname(registryPath()), saved.apk), saved.userAgent, saved.allowUnauthorized === true);
   }
   const registry = readRegistry();
   registry.packages[packageName] = saved;

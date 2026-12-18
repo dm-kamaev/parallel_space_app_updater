@@ -11,7 +11,6 @@ const logView = document.getElementById('log')!;
 
 const editName = document.getElementById('edit-name') as HTMLInputElement;
 const editUrl = document.getElementById('edit-url') as HTMLInputElement;
-const editApk = document.getElementById('edit-apk') as HTMLInputElement;
 const editUa = document.getElementById('edit-ua') as HTMLInputElement;
 const editTls = document.getElementById('edit-tls') as HTMLInputElement;
 const editSave = document.getElementById('edit-save') as HTMLButtonElement;
@@ -37,7 +36,6 @@ function syncUi(): void {
   const entry = packages[select.value];
   editName.value = select.value;
   editUrl.value = entry?.url ?? '';
-  editApk.value = entry?.apk ?? '';
   editUa.value = entry?.userAgent ?? '';
   editTls.checked = entry?.allowUnauthorized === true;
 }
@@ -45,7 +43,6 @@ function syncUi(): void {
 function clearEditor(): void {
   editName.value = '';
   editUrl.value = '';
-  editApk.value = '';
   editUa.value = '';
   editTls.checked = false;
 }
@@ -174,7 +171,6 @@ editSave.addEventListener('click', async () => {
   try {
     const saved = await window.updater.savePackage(name, {
       url: editUrl.value.trim(),
-      apk: editApk.value.trim(),
       userAgent: editUa.value.trim(),
       allowUnauthorized: editTls.checked,
     });

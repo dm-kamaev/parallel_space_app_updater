@@ -10,6 +10,7 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { dataIdentity, parseDeviceProps, parsePackageDump, parseUsersList, resolveTarget, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
 import { downloadApk, loadRegistry } from '../src/core/download.ts';
+import { apkStoragePath } from '../src/desktop/storage.ts';
 
 const PACKAGE_NAME = 'example.app';
 const DUMP = `Packages:
@@ -187,6 +188,15 @@ test('treats an existing file argument as an APK even without the .apk suffix', 
   const file = join(directory, 'payload');
   writeFileSync(file, '');
   assert.deepEqual(resolveTarget([file]), { apk: file });
+});
+
+test('derives the registry storage path from the download URL', () => {
+  assert.equal(apkStoragePath(new URL('https://acdn.t-bank-app.ru/download_apk/tbank_app.apk')), 'apks/tbank_app.apk');
+  assert.equal(apkStoragePath(new URL('https://example.com/dl/app')), 'apks/app.apk');
+  assert.equal(apkStoragePath(new URL('https://example.com/app%20v2.apk')), 'apks/app_v2.apk');
+  assert.equal(apkStoragePath(new URL('https://example.com/a/..%2Fx.apk')), 'apks/.._x.apk');
+  assert.throws(() => apkStoragePath(new URL('https://example.com/')), /APK file name/);
+  assert.throws(() => apkStoragePath(new URL('https://example.com/%2e%2e/')), /APK file name/);
 });
 
 test('identify rejects URLs that are missing or not HTTPS', (context) => {
