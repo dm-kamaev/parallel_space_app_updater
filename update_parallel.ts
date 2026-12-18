@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -12,11 +13,12 @@ function usage(): void {
   console.log('Usage: node update_parallel.ts [--apply] [--registry PATH] [--user N] PACKAGE [APK]');
   console.log('       node update_parallel.ts [--apply] [--registry PATH] [--user N] APK');
   console.log('       node update_parallel.ts --identify URL DEST [--user-agent UA] [--insecure]');
+  console.log('       node update_parallel.ts --identify APK');
   console.log('       node update_parallel.ts --device-info');
   console.log('       node update_parallel.ts --users');
   console.log('Without APK, downloads PACKAGE from the registry (app_links.json by default)');
   console.log('With only an APK, PACKAGE is read from the APK');
-  console.log('--identify downloads URL to DEST and prints {"packageName": …} as the last stdout line');
+  console.log('--identify prints {"packageName": …} as the last stdout line; with a URL it downloads to DEST, with a local APK it reads the file as-is');
   console.log('--users prints [{"id": …, "name": …}, …] for the connected device');
   console.log('--user N targets secondary space N instead of auto-detection');
 }
@@ -68,13 +70,15 @@ async function main(): Promise<number> {
     return 0;
   }
   if (parsed.values.identify !== undefined) {
+    const source = parsed.values.identify;
     const destination = parsed.positionals[0];
-    if (!destination) {
+    const local = existsSync(source) && statSync(source).isFile();
+    if (!destination && !local) {
       usage();
       return 1;
     }
     try {
-      const packageName = await identify(parsed.values.identify, resolve(destination), parsed.values['user-agent'], parsed.values.insecure);
+      const packageName = await identify(source, destination ? resolve(destination) : undefined, parsed.values['user-agent'], parsed.values.insecure);
       console.log(JSON.stringify({ packageName }));
       return 0;
     } catch (error) {

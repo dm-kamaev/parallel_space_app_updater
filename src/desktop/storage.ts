@@ -1,3 +1,5 @@
+import { isAbsolute, relative } from 'node:path';
+
 export function apkStoragePath(url: URL): string {
   const segment = url.pathname.split('/').filter(Boolean).at(-1) ?? '';
   let name = segment;
@@ -12,4 +14,9 @@ export function apkStoragePath(url: URL): string {
   }
   const fileName = name.toLowerCase().endsWith('.apk') ? name : `${name}.apk`;
   return `apks/${fileName}`;
+}
+
+export function apkLocalPath(picked: string, registryDir: string): string {
+  const rel = relative(registryDir, picked);
+  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : picked;
 }

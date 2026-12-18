@@ -10,14 +10,24 @@ const status = document.getElementById('status')!;
 const logView = document.getElementById('log')!;
 
 const editName = document.getElementById('edit-name') as HTMLInputElement;
+const editSource = document.getElementById('edit-source') as HTMLSelectElement;
+const editUrlRow = document.getElementById('edit-url-row')!;
+const editApkRow = document.getElementById('edit-apk-row')!;
+const editUaRow = document.getElementById('edit-ua-row')!;
+const editTlsRow = document.getElementById('edit-tls-row')!;
 const editUrl = document.getElementById('edit-url') as HTMLInputElement;
+const editApk = document.getElementById('edit-apk') as HTMLInputElement;
+const editBrowse = document.getElementById('edit-browse') as HTMLButtonElement;
 const editUa = document.getElementById('edit-ua') as HTMLInputElement;
 const editTls = document.getElementById('edit-tls') as HTMLInputElement;
 const editSave = document.getElementById('edit-save') as HTMLButtonElement;
 const editRemove = document.getElementById('edit-remove') as HTMLButtonElement;
-const editNew = document.getElementById('edit-new') as HTMLButtonElement;
+const editor = document.getElementById('editor') as HTMLDetailsElement;
+
+const NEW_PACKAGE = '(new)';
 
 let running = false;
+let lastApply = false;
 let packages: Record<string, PackageEntry> = {};
 let usersLoaded = false;
 
@@ -25,26 +35,42 @@ function customMode(): boolean {
   return select.value === '';
 }
 
+function newMode(): boolean {
+  return select.value === NEW_PACKAGE;
+}
+
 function setEnabled(enabled: boolean): void {
-  for (const element of [preflight, updateButton, select, spaceSelect, browse, editSave, editRemove, editNew]) {
+  for (const element of [preflight, updateButton, select, spaceSelect, browse, editSave, editRemove]) {
     element.disabled = !enabled;
   }
+  if (newMode()) {
+    preflight.disabled = true;
+    updateButton.disabled = true;
+  }
+}
+
+function applySource(): void {
+  const urlMode = editSource.value === 'url';
+  editUrlRow.hidden = !urlMode;
+  editUaRow.hidden = !urlMode;
+  editTlsRow.hidden = !urlMode;
+  editApkRow.hidden = urlMode;
 }
 
 function syncUi(): void {
   customRow.hidden = !customMode();
-  const entry = packages[select.value];
-  editName.value = select.value;
+  const entry = customMode() || newMode() ? undefined : packages[select.value];
+  editName.value = entry ? select.value : '';
   editUrl.value = entry?.url ?? '';
+  editApk.value = entry?.apk ?? '';
   editUa.value = entry?.userAgent ?? '';
   editTls.checked = entry?.allowUnauthorized === true;
-}
-
-function clearEditor(): void {
-  editName.value = '';
-  editUrl.value = '';
-  editUa.value = '';
-  editTls.checked = false;
+  editSource.value = entry ? (entry.url ? 'url' : 'apk') : 'url';
+  applySource();
+  if (newMode()) {
+    editor.open = true;
+  }
+  setEnabled(!running);
 }
 
 async function refreshPackages(selected?: string): Promise<void> {
@@ -56,6 +82,10 @@ async function refreshPackages(selected?: string): Promise<void> {
     option.textContent = packageName;
     select.append(option);
   }
+  const newPackage = document.createElement('option');
+  newPackage.value = NEW_PACKAGE;
+  newPackage.textContent = '＋ New package…';
+  select.append(newPackage);
   const custom = document.createElement('option');
   custom.value = '';
   custom.textContent = 'Custom APK…';
@@ -109,6 +139,10 @@ async function run(apply: boolean): Promise<void> {
   if (running) {
     return;
   }
+  if (newMode()) {
+    status.textContent = 'Save the package first';
+    return;
+  }
   const packageName = customMode() ? '' : select.value;
   const apk = customMode() ? apkInput.value.trim() : '';
   if (customMode() && !apk) {
@@ -119,6 +153,7 @@ async function run(apply: boolean): Promise<void> {
     return;
   }
   running = true;
+  lastApply = apply;
   setEnabled(false);
   status.textContent = 'Running…';
   logView.textContent = '';
@@ -142,7 +177,7 @@ window.updater.onLog((line) => {
 window.updater.onExit((code) => {
   running = false;
   setEnabled(true);
-  status.textContent = code === 0 ? 'Done' : `Failed (exit ${code})`;
+  status.textContent = code !== 0 ? `Failed (exit ${code})` : lastApply ? 'Done' : 'Checks passed — click Update to install';
 });
 
 preflight.addEventListener('click', () => run(false));
@@ -154,26 +189,31 @@ browse.addEventListener('click', async () => {
   }
 });
 select.addEventListener('change', syncUi);
+editSource.addEventListener('change', applySource);
 
-editNew.addEventListener('click', () => {
-  clearEditor();
-  editUrl.focus();
+editBrowse.addEventListener('click', async () => {
+  const path = await window.updater.pickApk();
+  if (path) {
+    editApk.value = path;
+  }
 });
 
 editSave.addEventListener('click', async () => {
   const name = editName.value.trim();
-  status.textContent = name ? 'Saving…' : 'Downloading to read App ID…';
+  const urlMode = editSource.value === 'url';
+  const field = urlMode ? editUrl.value.trim() : editApk.value.trim();
+  if (!field) {
+    status.textContent = urlMode ? 'Download URL required' : 'APK file required';
+    return;
+  }
+  status.textContent = name ? 'Saving…' : urlMode ? 'Downloading to read App ID…' : 'Reading App ID from APK…';
   if (!name) {
     logView.textContent = '';
     logView.scrollTop = 0;
   }
   setEnabled(false);
   try {
-    const saved = await window.updater.savePackage(name, {
-      url: editUrl.value.trim(),
-      userAgent: editUa.value.trim(),
-      allowUnauthorized: editTls.checked,
-    });
+    const saved = await window.updater.savePackage(name, urlMode ? { url: field, userAgent: editUa.value.trim(), allowUnauthorized: editTls.checked } : { apkPath: field });
     await refreshPackages(saved);
     status.textContent = `Saved ${saved}`;
   } catch (error) {

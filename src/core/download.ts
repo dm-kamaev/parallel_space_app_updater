@@ -127,12 +127,15 @@ export async function downloadToFile(url: URL, apkPath: string, userAgent?: stri
 
 export async function downloadApk(packageName: string, registryPath: string): Promise<string> {
   const entry = loadRegistry(registryPath)[packageName];
-  if (!entry || typeof entry.url !== 'string' || typeof entry.apk !== 'string') {
+  if (!entry || typeof entry.apk !== 'string') {
     throw new UpdateError(`No download link registered for ${packageName}`);
+  }
+  const apkPath = resolve(dirname(registryPath), entry.apk);
+  if (typeof entry.url !== 'string') {
+    return apkPath;
   }
   const userAgent = typeof entry.userAgent === 'string' ? entry.userAgent : undefined;
   const allowUnauthorized = entry.allowUnauthorized === true;
-  const apkPath = resolve(dirname(registryPath), entry.apk);
   await downloadToFile(new URL(entry.url), apkPath, userAgent, allowUnauthorized);
   return apkPath;
 }

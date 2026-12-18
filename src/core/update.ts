@@ -7,19 +7,26 @@ import { dataIdentity, sameCertificates, UpdateError, validateInitialState, vali
 import { downloadApk, downloadToFile } from './download.ts';
 import { requireTools } from './exec.ts';
 
-export async function identify(url: string, apkPath: string, userAgent?: string, allowUnauthorized = false): Promise<string> {
+export async function identify(source: string, destination: string | undefined, userAgent?: string, allowUnauthorized = false): Promise<string> {
+  if (existsSync(source) && statSync(source).isFile()) {
+    requireTools(['aapt']);
+    return apkInfo(source).packageName;
+  }
   let target: URL;
   try {
-    target = new URL(url);
+    target = new URL(source);
   } catch {
     throw new UpdateError('Download URL required');
   }
   if (target.protocol !== 'https:') {
     throw new UpdateError('APK downloads must use HTTPS');
   }
+  if (destination === undefined) {
+    throw new UpdateError('APK destination required');
+  }
   requireTools(['aapt']);
-  await downloadToFile(target, apkPath, userAgent, allowUnauthorized);
-  return apkInfo(apkPath).packageName;
+  await downloadToFile(target, destination, userAgent, allowUnauthorized);
+  return apkInfo(destination).packageName;
 }
 
 export async function update(packageName: string | undefined, apk: string | undefined, apply: boolean, registryPath: string, user?: number): Promise<void> {

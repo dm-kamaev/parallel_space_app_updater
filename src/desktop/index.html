@@ -35,10 +35,12 @@
   #version { margin-top: 8px; color: #6e6e73; font-size: 12px; text-align: right; }
   #log {
     margin: 0; padding: 10px; height: 340px; overflow: auto; border-radius: 6px;
-    background: #fff; color: #1c1c1e; border: 1px solid #d1d1d6;
-    font: 12px/1.5 ui-monospace, monospace;
+    background: #000; color: #fff; border: 1px solid #333;
+    color-scheme: dark;
+    font: 13px/1.5 ui-monospace, monospace; font-weight: 600;
     white-space: pre-wrap; word-break: break-all;
   }
+  #log::selection { background: #1a56c4; color: #fff; }
 </style>
 </head>
 <body>
@@ -69,19 +71,30 @@
     <div class="row">
       <label for="edit-name">App ID</label>
       <input id="edit-name" readonly placeholder="auto from APK on Save">
+      <label for="edit-source">Source</label>
+      <select id="edit-source">
+        <option value="url">Download URL</option>
+        <option value="apk">Downloaded APK</option>
+      </select>
+    </div>
+    <div class="row" id="edit-url-row">
       <label for="edit-url">Download URL</label>
       <input id="edit-url" placeholder="https://example.com/app.apk">
     </div>
-    <div class="row">
+    <div class="row" id="edit-apk-row" hidden>
+      <label for="edit-apk">APK file</label>
+      <input id="edit-apk" placeholder="apks/app.apk">
+      <button id="edit-browse" class="secondary">Browse…</button>
+    </div>
+    <div class="row" id="edit-ua-row">
       <label for="edit-ua">User-Agent</label>
       <input id="edit-ua" placeholder="optional">
     </div>
-    <div class="row">
+    <div class="row" id="edit-tls-row">
       <label class="check"><input id="edit-tls" type="checkbox"> Skip TLS verification</label>
     </div>
     <div class="row">
       <button id="edit-save">Save</button>
-      <button id="edit-new" class="secondary">New</button>
       <button id="edit-remove" class="danger">Remove</button>
     </div>
   </details>

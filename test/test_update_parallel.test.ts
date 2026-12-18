@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { createServer } from 'node:https';
 import type { AddressInfo } from 'node:net';
@@ -10,7 +10,7 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { dataIdentity, parseDeviceProps, parsePackageDump, parseUsersList, resolveTarget, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
 import { downloadApk, loadRegistry } from '../src/core/download.ts';
-import { apkStoragePath } from '../src/desktop/storage.ts';
+import { apkLocalPath, apkStoragePath } from '../src/desktop/storage.ts';
 
 const PACKAGE_NAME = 'example.app';
 const DUMP = `Packages:
@@ -147,6 +147,16 @@ test('rejects downloading a package with no registered link', async (context) =>
   await assert.rejects(downloadApk(PACKAGE_NAME, registryPath), UpdateError);
 });
 
+test('uses the registered APK file when the entry has no download link', async (context) => {
+  const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const registryPath = join(directory, 'app_links.json');
+  mkdirSync(join(directory, 'apks'), { recursive: true });
+  writeFileSync(join(directory, 'apks', 'local.apk'), 'payload');
+  writeRegistry(registryPath, { [PACKAGE_NAME]: { apk: 'apks/local.apk' } });
+  assert.equal(await downloadApk(PACKAGE_NAME, registryPath), join(directory, 'apks', 'local.apk'));
+});
+
 test('rejects non-HTTPS download links', async (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -199,6 +209,11 @@ test('derives the registry storage path from the download URL', () => {
   assert.throws(() => apkStoragePath(new URL('https://example.com/%2e%2e/')), /APK file name/);
 });
 
+test('stores picked APK paths relative to the registry directory', () => {
+  assert.equal(apkLocalPath('/base/apks/foo.apk', '/base'), 'apks/foo.apk');
+  assert.equal(apkLocalPath('/elsewhere/foo.apk', '/base'), '/elsewhere/foo.apk');
+});
+
 test('identify rejects URLs that are missing or not HTTPS', (context) => {
   const cli = fileURLToPath(new URL('../update_parallel.ts', import.meta.url));
   // the runner exports NODE_V8_COVERAGE into inherited envs; point the CLI child at a scratch dir
@@ -215,4 +230,29 @@ test('identify rejects URLs that are missing or not HTTPS', (context) => {
   const noDestination = spawnSync(process.execPath, [cli, '--identify', 'https://example.test/app.apk'], { encoding: 'utf8', env });
   assert.notEqual(noDestination.status, 0);
   assert.match(noDestination.stdout, /Usage/);
+});
+
+test('identify reads the package name from a local APK without a destination', (context) => {
+  const cli = fileURLToPath(new URL('../update_parallel.ts', import.meta.url));
+  const scratch = mkdtempSync(join(tmpdir(), 'parallel-child-coverage-'));
+  context.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const bin = mkdtempSync(join(tmpdir(), 'parallel-stub-aapt-'));
+  context.after(() => rmSync(bin, { recursive: true, force: true }));
+  writeFileSync(
+    join(bin, 'aapt'),
+    `#!/bin/sh
+if [ "$1" = "--version" ]; then exit 0; fi
+echo "package: name='example.app' versionCode='1'"
+`,
+    { mode: 0o755 },
+  );
+  const apk = join(scratch, 'any.apk');
+  writeFileSync(apk, '');
+  const env = { ...process.env, NODE_V8_COVERAGE: scratch, PATH: `${bin}:${process.env['PATH'] ?? ''}` };
+  const identified = spawnSync(process.execPath, [cli, '--identify', apk], { encoding: 'utf8', env });
+  assert.equal(identified.status, 0, identified.stderr);
+  assert.match(identified.stdout, /"packageName":"example\.app"/);
+  const missingWithoutDestination = spawnSync(process.execPath, [cli, '--identify', join(scratch, 'missing.apk')], { encoding: 'utf8', env });
+  assert.notEqual(missingWithoutDestination.status, 0);
+  assert.match(missingWithoutDestination.stdout, /Usage/);
 });

@@ -55,7 +55,7 @@ Apply an update:
 
 `--registry PATH` reads the download registry from another file (used by the desktop app so downloads land in a writable directory).
 
-`--identify URL DEST [--user-agent UA] [--insecure]` downloads URL to DEST and prints `{"packageName": …}` as the last stdout line (used by the desktop app to fill a new registry entry's App ID).
+`--identify URL DEST [--user-agent UA] [--insecure]` downloads URL to DEST and prints `{"packageName": …}` as the last stdout line (used by the desktop app to fill a new registry entry's App ID). `--identify APK` skips the download and reads the package name from an already-downloaded file.
 
 `--device-info` prints connected phone info (state, serial, manufacturer, model, Android version) as one JSON object; `{"error": …}` on failure.
 
@@ -82,9 +82,9 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 
 - The GUI copies `app_links.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
 - The `Space` select is filled from the core's `--users` (retried every 5 s until the device answers); `Auto` runs without `--user` (auto-detect), a concrete pick passes `--user N` to the run.
-- Custom APK mode has no App ID field: the id is read from the APK. The registry editor (`Edit packages`) still takes an App ID — that one is the registry key, not APK metadata. It is read-only while an existing entry is shown (the key cannot be renamed, only removed and recreated with `New`).
-- `New` leaves App ID empty and read-only; `Save` with an empty id downloads the Download URL (via the core's `--identify`, streaming progress into the log pane) and keys the entry by the package name read from the APK.
-- The editor has no Storage path field: `Save` derives the registry `apk` value from the Download URL filename as `apks/<name>.apk` (`src/desktop/storage.ts`).
+- Custom APK mode has no App ID field: the id is read from the APK. The registry editor (`Edit packages`) still takes an App ID — that one is the registry key, not APK metadata. It is read-only while an existing entry is shown (the key cannot be renamed, only removed and recreated with `＋ New package…`).
+- `＋ New package…` in the Package select opens the editor for a new entry (App ID empty and read-only); Preflight and Update stay disabled until it is saved or another package is selected. The editor's `Source` select picks the entry shape: `Download URL`, or `Downloaded APK` — Save then reads the id from the picked file without downloading and stores only `apk`, so runs use that file as-is until a URL is added.
+- The editor has no Storage path field: for URL sources `Save` derives the registry `apk` value from the Download URL filename as `apks/<name>.apk` (`src/desktop/storage.ts`); a picked APK is stored relative to the registry directory when it lives under it, absolute otherwise.
 - Before spawning, the GUI prepends `ANDROID_HOME`/`ANDROID_SDK_ROOT` (or `~/Android/Sdk`, `~/Library/Android/sdk`) `platform-tools` and latest `build-tools` plus `/opt/homebrew/bin` and `/usr/local/bin` to `PATH`, because double-clicked apps do not inherit a shell's `PATH`.
 - Installers are unsigned: macOS Gatekeeper blocks them until right-click → Open (or `xattr -d com.apple.quarantine <app>`), Windows SmartScreen warns. `npm run dist:mac` must run on macOS, `dist:win` on Windows (or Linux with wine).
 
@@ -112,12 +112,12 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 
 The file is a versioned envelope: a top-level `version` (currently `1`) and a `packages` object keyed by package name. An unknown or missing `version` fails the download.
 
-Each package entry contains `url` and `apk`. Optional fields:
+Each package entry contains `apk` and, unless it was added from an already-downloaded file, `url`. Entries without `url` are used in place and never re-downloaded. Optional fields:
 
 - `userAgent`: custom HTTP User-Agent required by the CDN.
 - `allowUnauthorized`: disables TLS verification for this entry only. Use only when required by the CDN. APK signing-certificate matching remains mandatory.
 
-Omitting the APK argument always downloads a fresh copy. Downloads stream to a temporary file and are renamed only after completion. Progress is logged to stdout in 10% steps, or every 10 MB when the server sends no Content-Length.
+Omitting the APK argument downloads a fresh copy when the entry has a `url`; entries without `url` use the registered file as-is. Downloads stream to a temporary file and are renamed only after completion. Progress is logged to stdout in 10% steps, or every 10 MB when the server sends no Content-Length.
 
 ## Safety invariants
 

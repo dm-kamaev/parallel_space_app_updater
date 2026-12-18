@@ -1,5 +1,5 @@
 interface PackageEntry {
-  url: string;
+  url?: string;
   apk: string;
   userAgent?: string;
   allowUnauthorized?: true;
@@ -25,7 +25,7 @@ interface SpaceUser {
 
 interface UpdaterApi {
   listPackages(): Promise<Record<string, PackageEntry>>;
-  savePackage(name: string, entry: { url: string; userAgent: string; allowUnauthorized: boolean }): Promise<string>;
+  savePackage(name: string, entry: { url: string; userAgent: string; allowUnauthorized: boolean } | { apkPath: string }): Promise<string>;
   removePackage(name: string): Promise<void>;
   pickApk(): Promise<string | null>;
   run(options: { packageName: string; apk?: string | undefined; apply: boolean; user?: number | undefined }): Promise<void>;

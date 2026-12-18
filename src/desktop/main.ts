@@ -1,10 +1,10 @@
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { apkStoragePath } from './storage.js';
+import { apkLocalPath, apkStoragePath } from './storage.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
@@ -34,8 +34,11 @@ function writeRegistry(registry: Registry): void {
   writeFileSync(registryPath(), JSON.stringify(registry, null, 2));
 }
 
-async function identifyPackage(event: IpcMainInvokeEvent, url: URL, apkPath: string, userAgent?: string, allowUnauthorized = false): Promise<string> {
-  const args = [coreScript, '--identify', url.toString(), apkPath];
+async function identifyPackage(event: IpcMainInvokeEvent, source: string, destination?: string, userAgent?: string, allowUnauthorized = false): Promise<string> {
+  const args = [coreScript, '--identify', source];
+  if (destination) {
+    args.push(destination);
+  }
   if (userAgent) {
     args.push('--user-agent', userAgent);
   }
@@ -88,29 +91,44 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
   if (typeof entry !== 'object' || entry === null) {
     throw new Error('Download URL required');
   }
-  const fields = entry as { url?: unknown; userAgent?: unknown; allowUnauthorized?: unknown };
-  if (typeof fields.url !== 'string') {
-    throw new Error('Download URL required');
-  }
-  let url: URL;
-  try {
-    url = new URL(fields.url);
-  } catch {
-    throw new Error('Download URL required');
-  }
-  if (url.protocol !== 'https:') {
-    throw new Error('Download URL must use HTTPS');
-  }
-  const saved: PackageEntry = { url: fields.url, apk: apkStoragePath(url) };
-  if (typeof fields.userAgent === 'string' && fields.userAgent.trim()) {
-    saved.userAgent = fields.userAgent;
-  }
-  if (fields.allowUnauthorized === true) {
-    saved.allowUnauthorized = true;
+  const fields = entry as { url?: unknown; apkPath?: unknown; userAgent?: unknown; allowUnauthorized?: unknown };
+  const registryDir = dirname(registryPath());
+  let saved: PackageEntry;
+  let identifySource: string;
+  let identifyDestination: string | undefined;
+  if (typeof fields.apkPath === 'string' && fields.apkPath.trim()) {
+    const picked = isAbsolute(fields.apkPath.trim()) ? fields.apkPath.trim() : resolve(registryDir, fields.apkPath.trim());
+    if (!existsSync(picked) || !statSync(picked).isFile()) {
+      throw new Error(`APK does not exist: ${picked}`);
+    }
+    saved = { apk: apkLocalPath(picked, registryDir) };
+    identifySource = picked;
+  } else {
+    if (typeof fields.url !== 'string') {
+      throw new Error('Download URL required');
+    }
+    let url: URL;
+    try {
+      url = new URL(fields.url);
+    } catch {
+      throw new Error('Download URL required');
+    }
+    if (url.protocol !== 'https:') {
+      throw new Error('Download URL must use HTTPS');
+    }
+    saved = { url: fields.url, apk: apkStoragePath(url) };
+    if (typeof fields.userAgent === 'string' && fields.userAgent.trim()) {
+      saved.userAgent = fields.userAgent;
+    }
+    if (fields.allowUnauthorized === true) {
+      saved.allowUnauthorized = true;
+    }
+    identifySource = fields.url;
+    identifyDestination = resolve(registryDir, saved.apk);
   }
   let packageName = name.trim();
   if (!packageName) {
-    packageName = await identifyPackage(event, url, resolve(dirname(registryPath()), saved.apk), saved.userAgent, saved.allowUnauthorized === true);
+    packageName = await identifyPackage(event, identifySource, identifyDestination, saved.userAgent, saved.allowUnauthorized === true);
   }
   const registry = readRegistry();
   registry.packages[packageName] = saved;
@@ -225,9 +243,11 @@ app.on('ready', () => {
   ipcMain.handle('registry:save', savePackageAndIdentify);
   ipcMain.handle('registry:remove', removePackage);
   ipcMain.handle('pick-apk', async () => {
+    const downloaded = join(app.getPath('userData'), 'apks');
     const result = await dialog.showOpenDialog(mainWindow!, {
       properties: ['openFile'],
       filters: [{ name: 'APK', extensions: ['apk'] }],
+      ...(existsSync(downloaded) ? { defaultPath: downloaded } : {}),
     });
     return result.canceled ? null : (result.filePaths[0] ?? null);
   });
