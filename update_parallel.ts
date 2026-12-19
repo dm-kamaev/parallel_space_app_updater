@@ -10,8 +10,8 @@ import { identify, update } from './src/core/update.ts';
 const APP_LINKS = fileURLToPath(new URL('./app_links.json', import.meta.url));
 
 function usage(): void {
-  console.log('Usage: node update_parallel.ts [--apply] [--registry PATH] [--user N] PACKAGE [APK]');
-  console.log('       node update_parallel.ts [--apply] [--registry PATH] [--user N] APK');
+  console.log('Usage: node update_parallel.ts [--apply] [--registry PATH] --user N PACKAGE [APK]');
+  console.log('       node update_parallel.ts [--apply] [--registry PATH] --user N APK');
   console.log('       node update_parallel.ts --identify URL DEST [--user-agent UA] [--insecure]');
   console.log('       node update_parallel.ts --identify APK');
   console.log('       node update_parallel.ts --device-info');
@@ -20,7 +20,7 @@ function usage(): void {
   console.log('With only an APK, PACKAGE is read from the APK');
   console.log('--identify prints {"packageName": …} as the last stdout line; with a URL it downloads to DEST, with a local APK it reads the file as-is');
   console.log('--users prints [{"id": …, "name": …}, …] for the connected device');
-  console.log('--user N targets secondary space N instead of auto-detection');
+  console.log('--user N is required: the secondary space to update');
 }
 
 function parseCli(args: string[]) {
@@ -93,8 +93,11 @@ async function main(): Promise<number> {
   }
   try {
     const target = resolveTarget(positionals);
-    const user = parsed.values.user === undefined ? undefined : Number(parsed.values.user);
-    if (user !== undefined && (!Number.isInteger(user) || user < 0)) {
+    if (parsed.values.user === undefined) {
+      throw new Error('--user N is required');
+    }
+    const user = Number(parsed.values.user);
+    if (!Number.isInteger(user) || user < 0) {
       throw new Error(`Invalid user id: ${parsed.values.user}`);
     }
     await update(target.packageName, target.apk, parsed.values.apply, parsed.values.registry ? resolve(parsed.values.registry) : APP_LINKS, user);

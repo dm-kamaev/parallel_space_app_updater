@@ -198,9 +198,10 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
     if (apply) {
       args.push('--apply');
     }
-    if (typeof user === 'number' && Number.isInteger(user) && user > 0) {
-      args.push('--user', String(user));
+    if (typeof user !== 'number' || !Number.isInteger(user) || user <= 0) {
+      throw new Error('Space selection required');
     }
+    args.push('--user', String(user));
     if (name) {
       args.push(name);
     }

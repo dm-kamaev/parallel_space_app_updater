@@ -27,7 +27,7 @@ Queries:
 
 test('parses and validates a Parallel Space-only installation', () => {
   const state = parsePackageDump(DUMP, PACKAGE_NAME);
-  assert.equal(validateInitialState(state, PACKAGE_NAME, 21), 100);
+  assert.equal(validateInitialState(state, PACKAGE_NAME, 21, 100), 100);
   assert.equal(state.versionCode, 20);
   assert.equal(state.users[100]?.['installed'], 'true');
   assert.deepEqual(dataIdentity(state, 100), ['/data/user/100/example.app', '123', '456']);
@@ -36,26 +36,25 @@ test('parses and validates a Parallel Space-only installation', () => {
 test('refuses to remove existing main-space data', () => {
   const dump = DUMP.replace('User 0: ceDataInode=-1 deDataInode=-1 installed=false', 'User 0: ceDataInode=1 deDataInode=2 installed=true');
   const state = parsePackageDump(dump, PACKAGE_NAME);
-  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21), UpdateError);
+  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21, 100), UpdateError);
 });
 
-test('detects a parallel space that is not user 100', () => {
+test('validates a parallel space that is not user 100', () => {
   const dump = DUMP.replaceAll('User 100', 'User 10').replaceAll('/data/user/100/', '/data/user/10/');
   const state = parsePackageDump(dump, PACKAGE_NAME);
-  assert.equal(validateInitialState(state, PACKAGE_NAME, 21), 10);
+  assert.equal(validateInitialState(state, PACKAGE_NAME, 21, 10), 10);
   assert.deepEqual(dataIdentity(state, 10), ['/data/user/10/example.app', '123', '456']);
 });
 
-test('refuses when the app is installed in no secondary space', () => {
+test('refuses when the chosen space does not have the app', () => {
   const dump = DUMP.replace('User 100: ceDataInode=123 deDataInode=456 installed=true', 'User 100: ceDataInode=-1 deDataInode=-1 installed=false');
   const state = parsePackageDump(dump, PACKAGE_NAME);
-  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21), /not installed in any secondary space/);
+  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21, 100), /not installed in user 100/);
 });
 
-test('refuses to guess between multiple secondary spaces', () => {
+test('uses an explicit user among multiple secondary spaces', () => {
   const dump = DUMP.replace('User 100:', 'User 10: ceDataInode=1 deDataInode=2 installed=true\n      dataDir=/data/user/10/example.app\n    User 100:');
   const state = parsePackageDump(dump, PACKAGE_NAME);
-  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21), /multiple secondary users \(10, 100\)/);
   assert.equal(validateInitialState(state, PACKAGE_NAME, 21, 100), 100);
   assert.equal(validateInitialState(state, PACKAGE_NAME, 21, 10), 10);
   assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21, 42), /not installed in user 42/);

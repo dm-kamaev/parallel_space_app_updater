@@ -92,41 +92,24 @@ export function parseUsersList(text: string): SpaceUser[] {
   return users;
 }
 
-export function findParallelUser(state: PackageState, expected?: number): number {
-  const installed = Object.entries(state.users)
-    .filter(([id, user]) => Number(id) !== MAIN_USER && user['installed'] === 'true')
-    .map(([id]) => Number(id));
-  if (expected !== undefined) {
-    if (expected === MAIN_USER) {
-      throw new UpdateError('Main space cannot be the update target');
-    }
-    if (!installed.includes(expected)) {
-      throw new UpdateError(`Target app is not installed in user ${expected}`);
-    }
-    return expected;
+export function validateInitialState(state: PackageState, packageName: string, newVersion: number, expectedUser: number): number {
+  if (expectedUser === MAIN_USER) {
+    throw new UpdateError('Main space cannot be the update target');
   }
-  if (installed.length === 0) {
-    throw new UpdateError('Target app is not installed in any secondary space');
+  const parallel = state.users[expectedUser];
+  if (parallel?.['installed'] !== 'true') {
+    throw new UpdateError(`Target app is not installed in user ${expectedUser}`);
   }
-  if (installed.length > 1) {
-    throw new UpdateError(`Target app is installed in multiple secondary users (${installed.join(', ')}); choose one`);
-  }
-  return installed[0]!;
-}
-
-export function validateInitialState(state: PackageState, packageName: string, newVersion: number, expectedUser?: number): number {
-  const parallelUser = findParallelUser(state, expectedUser);
-  const parallel = state.users[parallelUser]!;
   if (state.users[MAIN_USER]?.['installed'] === 'true') {
     throw new UpdateError(`Refusing to erase existing main-space data for ${packageName}`);
   }
-  if (parallel['dataDir'] !== `/data/user/${parallelUser}/${packageName}`) {
-    throw new UpdateError(`Parallel Space data directory is missing or unexpected (user ${parallelUser})`);
+  if (parallel['dataDir'] !== `/data/user/${expectedUser}/${packageName}`) {
+    throw new UpdateError(`Parallel Space data directory is missing or unexpected (user ${expectedUser})`);
   }
   if (newVersion < state.versionCode) {
     throw new UpdateError(`Refusing downgrade from ${state.versionCode} to ${newVersion}`);
   }
-  return parallelUser;
+  return expectedUser;
 }
 
 export function validateSplitSupport(state: PackageState, nativeCodes: string[]): void {

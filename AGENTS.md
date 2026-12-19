@@ -1,6 +1,6 @@
 # Parallel Space updater
 
-Updates apps installed only in a secondary (parallel) space (Honor Parallel Space uses `user 100`; the id is detected, not hardcoded) by temporarily installing the update for `user 0`, then removing the main-space installation while preserving profile data.
+Updates apps installed only in a secondary (parallel) space (Honor Parallel Space uses `user 100`; the space is always chosen explicitly with `--user N`) by temporarily installing the update for `user 0`, then removing the main-space installation while preserving profile data.
 
 ## Commands
 
@@ -31,26 +31,26 @@ All `package.json` scripts (`npm test`, `npm run typecheck`, `npm run app`, `npm
 Read-only preflight with automatic download:
 
 ```bash
-./update_parallel.ts PACKAGE
+./update_parallel.ts --user N PACKAGE
 ```
 
 Read-only preflight with an existing APK:
 
 ```bash
-./update_parallel.ts PACKAGE path/to/app.apk
+./update_parallel.ts --user N PACKAGE path/to/app.apk
 ```
 
 Read-only preflight with only an APK (PACKAGE is read from the APK via `aapt`):
 
 ```bash
-./update_parallel.ts path/to/app.apk
+./update_parallel.ts --user N path/to/app.apk
 ```
 
 Apply an update:
 
 ```bash
-./update_parallel.ts PACKAGE --apply
-./update_parallel.ts PACKAGE path/to/app.apk --apply
+./update_parallel.ts --user N PACKAGE --apply
+./update_parallel.ts --user N PACKAGE path/to/app.apk --apply
 ```
 
 `--registry PATH` reads the download registry from another file (used by the desktop app so downloads land in a writable directory).
@@ -61,7 +61,7 @@ Apply an update:
 
 `--users` prints the device user list as `[{"id": …, "name": …}, …]` (used by the desktop app's Space select); `{"error": …}` on failure.
 
-`--user N` targets secondary space `N` instead of auto-detecting it (the unique non-zero user where the app is installed); without it the tool errors when zero or several secondary users have the app installed.
+`--user N` is required for preflight and update runs: it names the secondary space to update, which must have the app installed.
 
 ## Verifying the GUI
 
@@ -72,7 +72,7 @@ npx electron . --no-sandbox --remote-debugging-port=9222 &
 curl -s http://127.0.0.1:9222/json/list   # take the page's webSocketDebuggerUrl
 ```
 
-Send `Runtime.evaluate` over that WebSocket (Node 24 has a global `WebSocket`) to read DOM state, click buttons, and read `#log`/`#status` after a run. Example assertions: `#package-name` does not exist, selecting `Custom APK…` unhides `#custom` with only the APK row, `#space` offers `Auto` plus one option per secondary user from `--users`, and a preflight against a real APK logs `Checks passed: <id>` with the id taken from the APK. Screenshots for visual checks: `gst-launch-1.0 ximagesrc xid=$(printf 0x%x $W) num-buffers=1 ! videoconvert ! pngenc ! filesink location=shot.png` (window id from `xdotool search --name`).
+Send `Runtime.evaluate` over that WebSocket (Node 24 has a global `WebSocket`) to read DOM state, click buttons, and read `#log`/`#status` after a run. Example assertions: `#package-name` does not exist, selecting `Custom APK…` unhides `#custom` with only the APK row, `#space` offers one option per secondary user from `--users` (no `Auto`) with Preflight/Update disabled until a space is picked, and a preflight against a real APK logs `Checks passed: <id>` with the id taken from the APK. Screenshots for visual checks: `gst-launch-1.0 ximagesrc xid=$(printf 0x%x $W) num-buffers=1 ! videoconvert ! pngenc ! filesink location=shot.png` (window id from `xdotool search --name`).
 
 GUI changes must be verified this way (build first: `make build`); `make typecheck` does not cover runtime DOM wiring.
 
@@ -81,7 +81,7 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 `src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/update_parallel.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core and the desktop shell are compiled by `make build` (`tsc -p tsconfig.build.json` and `tsc -p tsconfig.desktop.json`).
 
 - The GUI copies `app_links.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
-- The `Space` select is filled from the core's `--users` (retried every 5 s until the device answers); `Auto` runs without `--user` (auto-detect), a concrete pick passes `--user N` to the run.
+- The `Space` select is filled from the core's `--users` (retried every 5 s until the device answers); Preflight/Update stay disabled until a space is picked, and the pick passes `--user N` to the run. A device with no secondary space shows `No secondary space found on device`.
 - Custom APK mode has no App ID field: the id is read from the APK. The registry editor (`Edit packages`) still takes an App ID — that one is the registry key, not APK metadata. It is read-only while an existing entry is shown (the key cannot be renamed, only removed and recreated with `＋ New package…`).
 - `＋ New package…` in the Package select opens the editor for a new entry (App ID empty and read-only); Preflight and Update stay disabled until it is saved or another package is selected. The editor's `Source` select picks the entry shape: `Download URL`, or `Downloaded APK` — Save then reads the id from the picked file without downloading and stores only `apk`, so runs use that file as-is until a URL is added.
 - The editor has no Storage path field: for URL sources `Save` derives the registry `apk` value from the Download URL filename as `apks/<name>.apk` (`src/desktop/storage.ts`); a picked APK is stored relative to the registry directory when it lives under it, absolute otherwise.
@@ -93,7 +93,7 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 - Node.js 24 or newer; TypeScript runs directly without a build step.
 - `adb`, `aapt`, and `apksigner` available on `PATH`.
 - Exactly one authorized Android device connected.
-- Target app installed in a secondary (parallel) space — auto-detected as the unique non-zero user where it is installed, or given with `--user N` — and not installed in `user 0`.
+- Target app installed in the secondary (parallel) space named by `--user N` and not installed in `user 0`.
 
 ## Project files
 

@@ -43,7 +43,7 @@ function setEnabled(enabled: boolean): void {
   for (const element of [preflight, updateButton, select, spaceSelect, browse, editSave, editRemove]) {
     element.disabled = !enabled;
   }
-  if (newMode()) {
+  if (newMode() || !spaceSelect.value) {
     preflight.disabled = true;
     updateButton.disabled = true;
   }
@@ -104,10 +104,6 @@ async function refreshUsers(): Promise<void> {
   }
   usersLoaded = true;
   spaceSelect.textContent = '';
-  const auto = document.createElement('option');
-  auto.value = '';
-  auto.textContent = 'Auto';
-  spaceSelect.append(auto);
   for (const user of users) {
     if (user.id === 0) {
       continue;
@@ -117,6 +113,10 @@ async function refreshUsers(): Promise<void> {
     option.textContent = `${user.id} · ${user.name}`;
     spaceSelect.append(option);
   }
+  if (spaceSelect.options.length === 0) {
+    status.textContent = 'No secondary space found on device';
+  }
+  syncUi();
 }
 
 async function refreshDevice(): Promise<void> {
@@ -149,6 +149,10 @@ async function run(apply: boolean): Promise<void> {
     status.textContent = 'APK file required';
     return;
   }
+  if (!spaceSelect.value) {
+    status.textContent = 'Select a space first';
+    return;
+  }
   if (apply && !confirm(`Install ${packageName || apk}?`)) {
     return;
   }
@@ -158,7 +162,7 @@ async function run(apply: boolean): Promise<void> {
   status.textContent = 'Running…';
   logView.textContent = '';
   logView.scrollTop = 0;
-  const user = spaceSelect.value === '' ? undefined : Number(spaceSelect.value);
+  const user = Number(spaceSelect.value);
   try {
     await window.updater.run({ packageName, apk: apk || undefined, apply, user });
   } catch (error) {
@@ -189,6 +193,7 @@ browse.addEventListener('click', async () => {
   }
 });
 select.addEventListener('change', syncUi);
+spaceSelect.addEventListener('change', syncUi);
 editSource.addEventListener('change', applySource);
 
 editBrowse.addEventListener('click', async () => {

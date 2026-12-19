@@ -29,7 +29,7 @@ export async function identify(source: string, destination: string | undefined, 
   return apkInfo(destination).packageName;
 }
 
-export async function update(packageName: string | undefined, apk: string | undefined, apply: boolean, registryPath: string, user?: number): Promise<void> {
+export async function update(packageName: string | undefined, apk: string | undefined, apply: boolean, registryPath: string, user: number): Promise<void> {
   requireTools(['adb', 'aapt', 'apksigner']);
   if (deviceState() !== 'device') {
     throw new UpdateError('Connect exactly one authorized Android device');
