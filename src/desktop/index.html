@@ -35,11 +35,16 @@
   #version { margin-top: 8px; color: #6e6e73; font-size: 12px; text-align: right; }
   #log {
     margin: 0; padding: 10px; height: 340px; overflow: auto; border-radius: 6px;
-    background: #000; color: #fff; border: 1px solid #333;
+    background: #1e2127; color: #d7dae0; border: 1px solid #333;
     color-scheme: dark;
-    font: 13px/1.5 ui-monospace, monospace; font-weight: 600;
+    font: 13px/1.5 ui-monospace, monospace; font-weight: 500;
     white-space: pre-wrap; word-break: break-all;
   }
+  #log .dim { color: #8b929e; }
+  #log .ok { color: #7fd88f; }
+  #log .warn { color: #e5c07b; }
+  #log .err { color: #f07178; }
+  #log .accent { color: #7ec8e3; }
   #log::selection { background: #1a56c4; color: #fff; }
 </style>
 </head>

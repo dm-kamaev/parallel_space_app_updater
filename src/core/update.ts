@@ -6,6 +6,7 @@ import { apkInfo, certificateDigests } from './apk.ts';
 import { dataIdentity, sameCertificates, UpdateError, validateInitialState, validateSplitSupport } from './core.ts';
 import { downloadApk, downloadToFile } from './download.ts';
 import { requireTools } from './exec.ts';
+import { paint } from './style.ts';
 
 export async function identify(source: string, destination: string | undefined, userAgent?: string, allowUnauthorized = false): Promise<string> {
   if (existsSync(source) && statSync(source).isFile()) {
@@ -62,9 +63,9 @@ export async function update(packageName: string | undefined, apk: string | unde
     rmSync(directory, { recursive: true, force: true });
   }
 
-  console.log(`Checks passed: ${packageName} ${before.versionCode} -> ${info.versionCode}`);
+  console.log(paint('success', `Checks passed: ${packageName} ${before.versionCode} -> ${info.versionCode}`));
   if (!apply) {
-    console.log('Read-only mode; rerun with --apply to update');
+    console.log(paint('text', 'Read-only mode; rerun with --apply to update'));
     return;
   }
 
@@ -92,12 +93,12 @@ export async function update(packageName: string | undefined, apk: string | unde
     if (JSON.stringify(dataIdentity(after, parallelUser)) !== JSON.stringify(dataIdentity(before, parallelUser))) {
       throw new UpdateError('Parallel Space data directory changed; app data may have been reset');
     }
-    console.log(`Updated ${packageName}; main space removed and Parallel Space data preserved`);
+    console.log(paint('success', `Updated ${packageName}; main space removed and Parallel Space data preserved`));
   } finally {
     if (installAttempted && !mainRemoved) {
       const result = uninstallMainUser(packageName, false);
       if (!result.includes('Success')) {
-        console.error('WARNING: remove the temporarily installed main-space app manually');
+        console.error(paint('warning', 'WARNING: remove the temporarily installed main-space app manually'));
       }
     }
     if (airplaneChanged) {

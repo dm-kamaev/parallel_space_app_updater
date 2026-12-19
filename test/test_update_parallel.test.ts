@@ -10,6 +10,7 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { dataIdentity, parseDeviceProps, parsePackageDump, parseUsersList, resolveTarget, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
 import { downloadApk, loadRegistry } from '../src/core/download.ts';
+import { paint, sgr } from '../src/core/style.ts';
 import { apkLocalPath, apkStoragePath } from '../src/desktop/storage.ts';
 
 const PACKAGE_NAME = 'example.app';
@@ -251,7 +252,24 @@ echo "package: name='example.app' versionCode='1'"
   const identified = spawnSync(process.execPath, [cli, '--identify', apk], { encoding: 'utf8', env });
   assert.equal(identified.status, 0, identified.stderr);
   assert.match(identified.stdout, /"packageName":"example\.app"/);
+  assert.ok(!identified.stdout.includes('\x1b'));
   const missingWithoutDestination = spawnSync(process.execPath, [cli, '--identify', join(scratch, 'missing.apk')], { encoding: 'utf8', env });
   assert.notEqual(missingWithoutDestination.status, 0);
   assert.match(missingWithoutDestination.stdout, /Usage/);
+});
+
+test('style helper emits truecolor SGR and stays plain off a TTY', () => {
+  assert.ok(sgr('success', 'Checks passed').startsWith('\x1b[38;2;127;216;143;48;2;30;33;39m'));
+  assert.ok(sgr('error', 'boom').startsWith('\x1b[1;38;2;240;113;120;48;2;30;33;39m'));
+  const previous = process.env['NO_COLOR'];
+  process.env['NO_COLOR'] = '1';
+  try {
+    assert.equal(paint('success', 'Checks passed'), 'Checks passed');
+  } finally {
+    if (previous === undefined) {
+      delete process.env['NO_COLOR'];
+    } else {
+      process.env['NO_COLOR'] = previous;
+    }
+  }
 });

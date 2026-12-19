@@ -166,16 +166,42 @@ async function run(apply: boolean): Promise<void> {
   try {
     await window.updater.run({ packageName, apk: apk || undefined, apply, user });
   } catch (error) {
-    logView.textContent = (logView.textContent ?? '') + String((error as Error).message ?? error) + '\n';
+    appendLog(String((error as Error).message ?? error), 'err');
     running = false;
     setEnabled(true);
     status.textContent = 'Failed';
   }
 }
 
-window.updater.onLog((line) => {
-  logView.textContent = (logView.textContent ?? '') + line + '\n';
+function logClass(line: string): string {
+  if (line.startsWith('ERROR:')) {
+    return 'err';
+  }
+  if (line.startsWith('WARNING:')) {
+    return 'warn';
+  }
+  if (line.startsWith('Checks passed:') || line.startsWith('Updated ')) {
+    return 'ok';
+  }
+  if (line.startsWith('Usage:') || line.startsWith('       node ')) {
+    return 'accent';
+  }
+  if (/^\d+% \(/.test(line) || /^\d[\d.]* (MB|kB|B) downloaded$/.test(line)) {
+    return 'dim';
+  }
+  return '';
+}
+
+function appendLog(line: string, className = logClass(line)): void {
+  const span = document.createElement('span');
+  span.className = className;
+  span.textContent = `${line}\n`;
+  logView.append(span);
   logView.scrollTop = logView.scrollHeight;
+}
+
+window.updater.onLog((line) => {
+  appendLog(line);
 });
 
 window.updater.onExit((code) => {

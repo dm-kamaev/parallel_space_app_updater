@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { UpdateError } from './core.ts';
+import { paint } from './style.ts';
 
 const REGISTRY_VERSION = 1;
 
@@ -58,11 +59,11 @@ function downloadProgress(total: number | undefined): Transform {
         const current = Math.floor(percent / 10) * 10;
         if (current > step) {
           step = current;
-          console.log(`${current}% (${formatBytes(received)}/${formatBytes(total)})`);
+          console.log(paint('dim', `${current}% (${formatBytes(received)}/${formatBytes(total)})`));
         }
       } else if (received >= nextReport) {
         nextReport += 10 * 1024 * 1024;
-        console.log(`${formatBytes(received)} downloaded`);
+        console.log(paint('dim', `${formatBytes(received)} downloaded`));
       }
       callback(null, chunk);
     },
@@ -111,9 +112,9 @@ export async function downloadToFile(url: URL, apkPath: string, userAgent?: stri
   mkdirSync(dirname(apkPath), { recursive: true });
   const temporaryPath = `${apkPath}.${process.pid}.download`;
 
-  console.log(`Downloading ${url}`);
+  console.log(paint('text', `Downloading ${url}`));
   if (allowUnauthorized) {
-    console.warn('TLS verification is disabled for this download; APK signature verification is still required');
+    console.warn(paint('warning', 'WARNING: TLS verification is disabled for this download; APK signature verification is still required'));
   }
   const { stream: body, total } = await openDownloadStream(url, userAgent, allowUnauthorized);
   try {
@@ -122,7 +123,7 @@ export async function downloadToFile(url: URL, apkPath: string, userAgent?: stri
   } finally {
     rmSync(temporaryPath, { force: true });
   }
-  console.log(`Downloaded ${apkPath}`);
+  console.log(paint('text', `Downloaded ${apkPath}`));
 }
 
 export async function downloadApk(packageName: string, registryPath: string): Promise<string> {
