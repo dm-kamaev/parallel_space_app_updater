@@ -50,7 +50,11 @@ test('validates a parallel space that is not user 100', () => {
 test('refuses when the chosen space does not have the app', () => {
   const dump = DUMP.replace('User 100: ceDataInode=123 deDataInode=456 installed=true', 'User 100: ceDataInode=-1 deDataInode=-1 installed=false');
   const state = parsePackageDump(dump, PACKAGE_NAME);
-  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21, 100), /not installed in user 100/);
+  assert.throws(() => validateInitialState(state, PACKAGE_NAME, 21, 100), /not installed in user 100.*Parallel Space UI/);
+});
+
+test('points to the Parallel Space UI when the package is unknown', () => {
+  assert.throws(() => parsePackageDump('Packages:\n', PACKAGE_NAME), /Package is not installed.*Parallel Space UI/);
 });
 
 test('uses an explicit user among multiple secondary spaces', () => {

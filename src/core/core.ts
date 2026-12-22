@@ -38,7 +38,7 @@ export function resolveTarget(positionals: string[]): { packageName?: string | u
 export function parsePackageDump(text: string, packageName: string): PackageState {
   const match = new RegExp(`^  Package \\[${escapeRegExp(packageName)}\\].*$`, 'm').exec(text);
   if (!match) {
-    throw new UpdateError(`Package is not installed: ${packageName}`);
+    throw new UpdateError(`Package is not installed: ${packageName}; add the app via the Parallel Space UI first, then this tool can update it`);
   }
   let section = text.slice(match.index);
   const nextPackage = /^ {2}Package \[/m.exec(section.slice(match[0].length));
@@ -98,7 +98,7 @@ export function validateInitialState(state: PackageState, packageName: string, n
   }
   const parallel = state.users[expectedUser];
   if (parallel?.['installed'] !== 'true') {
-    throw new UpdateError(`Target app is not installed in user ${expectedUser}`);
+    throw new UpdateError(`Target app is not installed in user ${expectedUser}; add the app via the Parallel Space UI first, then this tool can update it`);
   }
   if (state.users[MAIN_USER]?.['installed'] === 'true') {
     throw new UpdateError(`Refusing to erase existing main-space data for ${packageName}`);

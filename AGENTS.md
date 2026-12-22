@@ -128,5 +128,6 @@ Omitting the APK argument downloads a fresh copy when the entry has a `url`; ent
 - Remove only `user 0` after installation.
 - Verify the parallel-space user remains installed and its data directory/inodes are unchanged.
 - Full replacement supports base-only APKs and replacement of `config.arm64_v8a` only when the new APK contains ARM64 libraries. Other split combinations must fail preflight.
+- Fresh installs into the space are not supported: Honor MagicOS blocks adb (a hard-coded `isParallelSpace` check in the install shell command and a `no_debugging_features` restriction on the space user); add apps via the Parallel Space UI, this tool maintains their updates.
 
 Run `npm test` and `npm run typecheck` after changes. Use a real-device preflight without `--apply` to validate downloader or package-parser changes.
