@@ -115,7 +115,7 @@ The file is a versioned envelope: a top-level `version` (currently `1`) and a `p
 
 Each package entry contains `apk` and, unless it was added from an already-downloaded file, `url`. Entries without `url` are used in place and never re-downloaded. Optional fields:
 
-- `userAgent`: custom HTTP User-Agent required by the CDN.
+- `userAgent`: custom HTTP User-Agent for the CDN. When omitted, downloads send `DEFAULT_USER_AGENT` from `src/core/download.ts` (the mobile Chrome UA from the `ru.vtb.invest` entry).
 - `allowUnauthorized`: disables TLS verification for this entry only. Use only when required by the CDN. APK signing-certificate matching remains mandatory.
 
 Omitting the APK argument downloads a fresh copy when the entry has a `url`; entries without `url` use the registered file as-is. Downloads stream to a temporary file and are renamed only after completion. Progress is logged to stdout in 10% steps, or every 10 MB when the server sends no Content-Length.

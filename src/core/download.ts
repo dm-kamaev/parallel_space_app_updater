@@ -9,6 +9,8 @@ import { paint } from './style.ts';
 
 const REGISTRY_VERSION = 1;
 
+export const DEFAULT_USER_AGENT = 'Mozilla/5.0 (Linux; Android 16) AppleWebKit/537.36 Chrome/130.0.0.0 Mobile Safari/537.36';
+
 interface RegistryEntry {
   url?: unknown;
   apk?: unknown;
@@ -95,7 +97,7 @@ function httpsResponse(url: URL, headers: Record<string, string>, allowUnauthori
 }
 
 async function openDownloadStream(url: URL, userAgent?: string, allowUnauthorized = false): Promise<{ stream: Readable; total: number | undefined }> {
-  const headers: Record<string, string> = userAgent ? { 'user-agent': userAgent } : {};
+  const headers: Record<string, string> = { 'user-agent': userAgent ?? DEFAULT_USER_AGENT };
   const response = await httpsResponse(url, headers, allowUnauthorized);
   const status = response.statusCode ?? 0;
   if (status !== 200) {

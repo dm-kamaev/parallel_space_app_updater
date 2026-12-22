@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { dataIdentity, parseDeviceProps, parsePackageDump, parseUsersList, resolveTarget, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
-import { downloadApk, loadRegistry } from '../src/core/download.ts';
+import { DEFAULT_USER_AGENT, downloadApk, loadRegistry } from '../src/core/download.ts';
 import { toolCommand } from '../src/core/exec.ts';
 import { paint, sgr } from '../src/core/style.ts';
 import { apkLocalPath, apkStoragePath } from '../src/desktop/storage.ts';
@@ -130,6 +130,24 @@ test('downloads a registered APK into its configured directory', async (context)
 
   const apkPath = await downloadApk('example.app', registryPath);
   assert.deepEqual(readFileSync(apkPath), Buffer.from([1, 2, 3]));
+});
+
+test('sends the default user agent and honors registry overrides', async (context) => {
+  const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
+  context.after(() => rmSync(directory, { recursive: true, force: true }));
+  const registryPath = join(directory, 'app_links.json');
+  const seen: Array<string | undefined> = [];
+  const base = await serveHttps(context, (request, response) => {
+    seen.push(request.headers['user-agent']);
+    response.end(Buffer.from([1]));
+  });
+  writeRegistry(registryPath, {
+    'default.app': { url: `${base}/a.apk`, apk: 'apks/a.apk', allowUnauthorized: true },
+    'custom.app': { url: `${base}/b.apk`, apk: 'apks/b.apk', userAgent: 'CustomAgent/1.0', allowUnauthorized: true },
+  });
+  await downloadApk('default.app', registryPath);
+  await downloadApk('custom.app', registryPath);
+  assert.deepEqual(seen, [DEFAULT_USER_AGENT, 'CustomAgent/1.0']);
 });
 
 test('rejects a registry without a packages object', (context) => {
