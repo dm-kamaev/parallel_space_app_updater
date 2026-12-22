@@ -10,6 +10,7 @@ import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { dataIdentity, parseDeviceProps, parsePackageDump, parseUsersList, resolveTarget, UpdateError, validateInitialState, validateSplitSupport } from '../src/core/core.ts';
 import { downloadApk, loadRegistry } from '../src/core/download.ts';
+import { toolCommand } from '../src/core/exec.ts';
 import { paint, sgr } from '../src/core/style.ts';
 import { apkLocalPath, apkStoragePath } from '../src/desktop/storage.ts';
 
@@ -276,4 +277,44 @@ test('style helper emits truecolor SGR and stays plain off a TTY', () => {
       process.env['NO_COLOR'] = previous;
     }
   }
+});
+
+test('resolves the Windows apksigner through its jar', (context) => {
+  if (process.platform !== 'win32') {
+    assert.deepEqual(toolCommand('apksigner', ['--version']), { executable: 'apksigner', args: ['--version'] });
+  }
+  const bin = mkdtempSync(join(tmpdir(), 'parallel-stub-apksigner-'));
+  context.after(() => rmSync(bin, { recursive: true, force: true }));
+  mkdirSync(join(bin, 'lib'), { recursive: true });
+  writeFileSync(join(bin, 'apksigner.bat'), '');
+  writeFileSync(join(bin, 'lib', 'apksigner.jar'), '');
+  const batOnly = mkdtempSync(join(tmpdir(), 'parallel-stub-apksigner-bat-'));
+  context.after(() => rmSync(batOnly, { recursive: true, force: true }));
+  writeFileSync(join(batOnly, 'apksigner.bat'), '');
+
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  const originalPath = process.env['PATH'];
+  const originalJavaHome = process.env['JAVA_HOME'];
+  delete process.env['JAVA_HOME'];
+  Object.defineProperty(process, 'platform', { value: 'win32' });
+  process.env['PATH'] = bin;
+  context.after(() => {
+    Object.defineProperty(process, 'platform', platform!);
+    process.env['PATH'] = originalPath;
+    if (originalJavaHome === undefined) {
+      delete process.env['JAVA_HOME'];
+    } else {
+      process.env['JAVA_HOME'] = originalJavaHome;
+    }
+  });
+
+  assert.deepEqual(toolCommand('apksigner', ['verify', 'a b.apk']), { executable: 'java', args: ['-jar', join(bin, 'lib', 'apksigner.jar'), 'verify', 'a b.apk'] });
+  assert.deepEqual(toolCommand('adb', ['devices']), { executable: 'adb', args: ['devices'] });
+  process.env['JAVA_HOME'] = 'C:\\jdk';
+  assert.equal(toolCommand('apksigner', []).executable, join('C:\\jdk', 'bin', 'java.exe'));
+  delete process.env['JAVA_HOME'];
+  process.env['PATH'] = batOnly;
+  assert.throws(() => toolCommand('apksigner', []), UpdateError);
+  process.env['PATH'] = '';
+  assert.throws(() => toolCommand('apksigner', []), UpdateError);
 });
