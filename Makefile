@@ -13,7 +13,7 @@ test:
 	node --test --experimental-test-coverage \
 		--test-coverage-include=src/core/**/*.ts --test-coverage-include=update_parallel.ts \
 		--test-coverage-lines=70 --test-coverage-branches=49 --test-coverage-functions=79 \
-		test/test_update_parallel.test.ts
+		test/test_update_parallel.test.ts test/test_i18n.test.ts
 
 build:
 	npx tsc -p tsconfig.build.json

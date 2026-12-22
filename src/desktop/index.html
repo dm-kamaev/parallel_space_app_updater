@@ -32,6 +32,9 @@
   .check input { flex: none; min-width: 0; }
   #status { color: #6e6e73; }
   #device.missing { color: #ff453a; }
+  #lang-group { display: flex; gap: 8px; align-items: center; margin-left: auto; }
+  #lang-group label { min-width: 0; }
+  #lang { flex: none; min-width: 0; width: auto; }
   #version { margin-top: 8px; color: #6e6e73; font-size: 12px; text-align: right; }
   #log {
     margin: 0; padding: 10px; height: 340px; overflow: auto; border-radius: 6px;
@@ -50,52 +53,59 @@
 </head>
 <body>
   <div class="row">
-    <label>Phone</label>
+    <label data-i18n="phone">Phone</label>
     <span id="device">Looking…</span>
+    <span id="lang-group">
+      <label for="lang" data-i18n="language">Language</label>
+      <select id="lang">
+        <option value="ru">Русский</option>
+        <option value="en">English</option>
+      </select>
+    </span>
   </div>
   <div class="row">
-    <label for="package">Package</label>
+    <label for="package" data-i18n="package">Package</label>
     <select id="package"></select>
   </div>
   <div class="row">
-    <label for="space">Space</label>
-    <select id="space"><option value="" disabled>Select space…</option></select>
+    <label for="space" data-i18n="space">Space</label>
+    <select id="space"><option value="" disabled data-i18n="selectSpace">Select space…</option></select>
   </div>
   <div class="row">
-    <button id="preflight" class="secondary">Check</button>
-    <button id="update">Update</button>
+    <button id="preflight" class="secondary" data-i18n="check">Check</button>
+    <button id="update" data-i18n="update">Update</button>
     <span id="status">Idle</span>
   </div>
   <details id="editor">
-    <summary>Edit packages</summary>
+    <summary data-i18n="editPackages">Edit packages</summary>
     <div class="row">
-      <label for="edit-name">App ID</label>
-      <input id="edit-name" readonly placeholder="auto from APK on Save">
-      <label for="edit-source">Source</label>
+      <label for="edit-name" data-i18n="appId">App ID</label>
+      <input id="edit-name" readonly data-i18n-ph="autoFromApk" placeholder="auto from APK on Save">
+      <label for="edit-source" data-i18n="source">Source</label>
       <select id="edit-source">
-        <option value="url">Download URL</option>
-        <option value="apk">Downloaded APK</option>
+        <option value="url" data-i18n="downloadUrl">Download URL</option>
+        <option value="apk" data-i18n="downloadedApk">Downloaded APK</option>
       </select>
     </div>
     <div class="row" id="edit-url-row">
-      <label for="edit-url">Download URL</label>
+      <label for="edit-url" data-i18n="downloadUrl">Download URL</label>
       <input id="edit-url" placeholder="https://example.com/app.apk">
     </div>
     <div class="row" id="edit-apk-row" hidden>
-      <label for="edit-apk">APK file</label>
+      <label for="edit-apk" data-i18n="apkFile">APK file</label>
       <input id="edit-apk" placeholder="apks/app.apk">
-      <button id="edit-browse" class="secondary">Browse…</button>
+      <button id="edit-browse" class="secondary" data-i18n="browse">Browse…</button>
     </div>
     <div class="row" id="edit-ua-row">
-      <label for="edit-ua">User-Agent</label>
-      <input id="edit-ua" placeholder="optional">
+      <label for="edit-ua" data-i18n="userAgent">User-Agent</label>
+      <input id="edit-ua" data-i18n-ph="optional" placeholder="optional">
     </div>
     <div class="row" id="edit-tls-row">
-      <label class="check"><input id="edit-tls" type="checkbox"> Skip TLS verification</label>
+      <label class="check"><input id="edit-tls" type="checkbox"> <span data-i18n="skipTls">Skip TLS verification</span></label>
     </div>
     <div class="row">
-      <button id="edit-save">Save</button>
-      <button id="edit-remove" class="danger">Remove</button>
+      <button id="edit-save" data-i18n="save">Save</button>
+      <button id="edit-remove" class="danger" data-i18n="remove">Remove</button>
     </div>
   </details>
   <pre id="log"></pre>

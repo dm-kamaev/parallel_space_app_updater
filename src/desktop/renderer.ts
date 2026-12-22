@@ -1,3 +1,6 @@
+import { en, getLang, ru, setLang, t } from './i18n.js';
+import type { MessageKey } from './i18n.js';
+
 const select = document.getElementById('package') as HTMLSelectElement;
 const spaceSelect = document.getElementById('space') as HTMLSelectElement;
 const deviceView = document.getElementById('device')!;
@@ -20,6 +23,7 @@ const editTls = document.getElementById('edit-tls') as HTMLInputElement;
 const editSave = document.getElementById('edit-save') as HTMLButtonElement;
 const editRemove = document.getElementById('edit-remove') as HTMLButtonElement;
 const editor = document.getElementById('editor') as HTMLDetailsElement;
+const langSelect = document.getElementById('lang') as HTMLSelectElement;
 
 const NEW_PACKAGE = '(new)';
 
@@ -65,6 +69,39 @@ function syncUi(): void {
   setEnabled(!running);
 }
 
+function applyLang(): void {
+  for (const element of document.querySelectorAll<HTMLElement>('[data-i18n]')) {
+    element.textContent = t(element.dataset['i18n'] as MessageKey);
+  }
+  for (const element of document.querySelectorAll<HTMLInputElement>('[data-i18n-ph]')) {
+    element.placeholder = t(element.dataset['i18nPh'] as MessageKey);
+  }
+  langSelect.value = getLang();
+}
+
+async function initLang(): Promise<void> {
+  setLang(await window.updater.lang());
+  applyLang();
+  deviceView.textContent = t('looking');
+  status.textContent = t('idle');
+}
+
+function switchLang(next: Lang): void {
+  if (next === getLang()) {
+    return;
+  }
+  setLang(next);
+  void window.updater.lang(next);
+  applyLang();
+  if (status.textContent === en.idle || status.textContent === ru.idle) {
+    status.textContent = t('idle');
+  }
+  const newOption = select.querySelector(`option[value="${NEW_PACKAGE}"]`);
+  if (newOption) {
+    newOption.textContent = t('newPackage');
+  }
+}
+
 async function refreshPackages(selected?: string): Promise<void> {
   packages = await window.updater.listPackages();
   select.textContent = '';
@@ -76,7 +113,7 @@ async function refreshPackages(selected?: string): Promise<void> {
   }
   const newPackage = document.createElement('option');
   newPackage.value = NEW_PACKAGE;
-  newPackage.textContent = '＋ New package…';
+  newPackage.textContent = t('newPackage');
   select.append(newPackage);
   select.value = selected && selected in packages ? selected : (Object.keys(packages)[0] ?? '');
   syncUi();
@@ -102,7 +139,7 @@ async function refreshUsers(): Promise<void> {
     spaceSelect.append(option);
   }
   if (spaceSelect.options.length === 0) {
-    status.textContent = 'No secondary space found on device';
+    status.textContent = t('noSecondarySpace');
   }
   syncUi();
 }
@@ -117,7 +154,7 @@ async function refreshDevice(): Promise<void> {
       deviceView.replaceChildren(line);
     } else {
       deviceView.classList.add('missing');
-      deviceView.textContent = info.error ?? 'Not connected';
+      deviceView.textContent = info.error ?? t('notConnected');
     }
   } catch (error) {
     deviceView.classList.add('missing');
@@ -130,21 +167,21 @@ async function run(apply: boolean): Promise<void> {
     return;
   }
   if (newMode()) {
-    status.textContent = 'Save the package first';
+    status.textContent = t('savePackageFirst');
     return;
   }
   const packageName = select.value;
   if (!spaceSelect.value) {
-    status.textContent = 'Select a space first';
+    status.textContent = t('selectSpaceFirst');
     return;
   }
-  if (apply && !confirm(`Install ${packageName}?`)) {
+  if (apply && !confirm(t('installConfirm', { name: packageName }))) {
     return;
   }
   running = true;
   lastApply = apply;
   setEnabled(false);
-  status.textContent = 'Running…';
+  status.textContent = t('running');
   logView.textContent = '';
   logView.scrollTop = 0;
   const user = Number(spaceSelect.value);
@@ -154,7 +191,7 @@ async function run(apply: boolean): Promise<void> {
     appendLog(String((error as Error).message ?? error), 'err');
     running = false;
     setEnabled(true);
-    status.textContent = 'Failed';
+    status.textContent = t('failed');
   }
 }
 
@@ -192,7 +229,7 @@ window.updater.onLog((line) => {
 window.updater.onExit((code) => {
   running = false;
   setEnabled(true);
-  status.textContent = code !== 0 ? `Failed (exit ${code})` : lastApply ? 'Done' : 'Checks passed — click Update to install';
+  status.textContent = code !== 0 ? t('exitFailed', { code }) : lastApply ? t('done') : t('checksPassed');
 });
 
 preflight.addEventListener('click', () => run(false));
@@ -200,6 +237,7 @@ updateButton.addEventListener('click', () => run(true));
 select.addEventListener('change', syncUi);
 spaceSelect.addEventListener('change', syncUi);
 editSource.addEventListener('change', applySource);
+langSelect.addEventListener('change', () => switchLang(langSelect.value as Lang));
 
 editBrowse.addEventListener('click', async () => {
   const path = await window.updater.pickApk();
@@ -213,10 +251,10 @@ editSave.addEventListener('click', async () => {
   const urlMode = editSource.value === 'url';
   const field = urlMode ? editUrl.value.trim() : editApk.value.trim();
   if (!field) {
-    status.textContent = urlMode ? 'Download URL required' : 'APK file required';
+    status.textContent = urlMode ? t('urlRequired') : t('apkRequired');
     return;
   }
-  status.textContent = name ? 'Saving…' : urlMode ? 'Downloading to read App ID…' : 'Reading App ID from APK…';
+  status.textContent = name ? t('saving') : urlMode ? t('downloadingId') : t('readingId');
   if (!name) {
     logView.textContent = '';
     logView.scrollTop = 0;
@@ -225,7 +263,7 @@ editSave.addEventListener('click', async () => {
   try {
     const saved = await window.updater.savePackage(name, urlMode ? { url: field, userAgent: editUa.value.trim(), allowUnauthorized: editTls.checked } : { apkPath: field });
     await refreshPackages(saved);
-    status.textContent = `Saved ${saved}`;
+    status.textContent = t('saved', { name: saved });
   } catch (error) {
     status.textContent = String((error as Error).message ?? error);
   } finally {
@@ -236,21 +274,22 @@ editSave.addEventListener('click', async () => {
 editRemove.addEventListener('click', async () => {
   const name = editName.value.trim();
   if (!name || !(name in packages)) {
-    status.textContent = 'Select a package to remove';
+    status.textContent = t('selectPackageRemove');
     return;
   }
-  if (!confirm(`Remove ${name} from the registry?`)) {
+  if (!confirm(t('removeConfirm', { name }))) {
     return;
   }
   try {
     await window.updater.removePackage(name);
     await refreshPackages();
-    status.textContent = `Removed ${name}`;
+    status.textContent = t('removed', { name });
   } catch (error) {
     status.textContent = String((error as Error).message ?? error);
   }
 });
 
+await initLang();
 refreshPackages();
 refreshDevice();
 refreshUsers();

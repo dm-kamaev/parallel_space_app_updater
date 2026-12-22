@@ -1,3 +1,5 @@
+type Lang = 'en' | 'ru';
+
 interface PackageEntry {
   url?: string;
   apk: string;
@@ -31,6 +33,7 @@ interface UpdaterApi {
   run(options: { packageName: string; apply: boolean; user: number }): Promise<void>;
   deviceInfo(): Promise<DeviceInfo>;
   listUsers(): Promise<SpaceUser[]>;
+  lang(current?: Lang): Promise<Lang>;
   onLog(callback: (line: string) => void): void;
   onExit(callback: (code: number) => void): void;
 }

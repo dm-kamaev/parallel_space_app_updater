@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSyn
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { detectLang, getLang, setLang, t } from './i18n.js';
 import { apkLocalPath, apkStoragePath } from './storage.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -16,6 +17,22 @@ let running = false;
 
 function registryPath(): string {
   return join(app.getPath('userData'), 'app_links.json');
+}
+
+function readLang(): Lang {
+  try {
+    const saved = (JSON.parse(readFileSync(join(app.getPath('userData'), 'settings.json'), 'utf8')) as { lang?: unknown }).lang;
+    if (saved === 'ru' || saved === 'en') {
+      return saved;
+    }
+  } catch {
+    // no settings file yet; fall through to the system locale
+  }
+  return detectLang(app.getLocale());
+}
+
+function saveLang(lang: Lang): void {
+  writeFileSync(join(app.getPath('userData'), 'settings.json'), JSON.stringify({ lang }));
 }
 
 function ensureRegistry(): string {
@@ -66,7 +83,7 @@ async function identifyPackage(event: IpcMainInvokeEvent, source: string, destin
       });
     }
     child.on('error', reject);
-    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || `identify exited with ${code}`))));
+    child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || t('identifyExited', { code })))));
   });
   let result: { packageName?: string } = {};
   try {
@@ -75,21 +92,21 @@ async function identifyPackage(event: IpcMainInvokeEvent, source: string, destin
     // fall through to the check below
   }
   if (!result.packageName) {
-    throw new Error('Cannot read APK package name');
+    throw new Error(t('cannotReadPackageName'));
   }
   return result.packageName;
 }
 
 async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknown): Promise<string> {
   if (running) {
-    throw new Error('An update is running');
+    throw new Error(t('updateRunning'));
   }
   const { name, entry } = payload as { name?: unknown; entry?: unknown };
   if (typeof name !== 'string') {
-    throw new Error('App ID required');
+    throw new Error(t('appIdRequired'));
   }
   if (typeof entry !== 'object' || entry === null) {
-    throw new Error('Download URL required');
+    throw new Error(t('urlRequired'));
   }
   const fields = entry as { url?: unknown; apkPath?: unknown; userAgent?: unknown; allowUnauthorized?: unknown };
   const registryDir = dirname(registryPath());
@@ -99,7 +116,7 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
   if (typeof fields.apkPath === 'string' && fields.apkPath.trim()) {
     const picked = isAbsolute(fields.apkPath.trim()) ? fields.apkPath.trim() : resolve(registryDir, fields.apkPath.trim());
     if (!existsSync(picked) || !statSync(picked).isFile()) {
-      throw new Error(`APK does not exist: ${picked}`);
+      throw new Error(t('apkMissing', { path: picked }));
     }
     const stored = join(registryDir, 'apks', basename(picked));
     if (resolve(picked) !== resolve(stored)) {
@@ -110,18 +127,24 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
     identifySource = stored;
   } else {
     if (typeof fields.url !== 'string') {
-      throw new Error('Download URL required');
+      throw new Error(t('urlRequired'));
     }
     let url: URL;
     try {
       url = new URL(fields.url);
     } catch {
-      throw new Error('Download URL required');
+      throw new Error(t('urlRequired'));
     }
     if (url.protocol !== 'https:') {
-      throw new Error('Download URL must use HTTPS');
+      throw new Error(t('urlMustBeHttps'));
     }
-    saved = { url: fields.url, apk: apkStoragePath(url) };
+    let apk: string;
+    try {
+      apk = apkStoragePath(url);
+    } catch {
+      throw new Error(t('apkNameFromUrl', { url: String(url) }));
+    }
+    saved = { url: fields.url, apk };
     if (typeof fields.userAgent === 'string' && fields.userAgent.trim()) {
       saved.userAgent = fields.userAgent;
     }
@@ -143,14 +166,14 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
 
 function removePackage(_event: IpcMainInvokeEvent, name: unknown): void {
   if (running) {
-    throw new Error('An update is running');
+    throw new Error(t('updateRunning'));
   }
   if (typeof name !== 'string') {
-    throw new Error(`Unknown package: ${String(name)}`);
+    throw new Error(t('unknownPackage', { name: String(name) }));
   }
   const registry = readRegistry();
   if (!(name in registry.packages)) {
-    throw new Error(`Unknown package: ${name}`);
+    throw new Error(t('unknownPackage', { name }));
   }
   delete registry.packages[name];
   writeRegistry(registry);
@@ -158,7 +181,13 @@ function removePackage(_event: IpcMainInvokeEvent, name: unknown): void {
 
 function toolPaths(): string[] {
   const home = app.getPath('home');
-  const sdk = [process.env['ANDROID_HOME'], process.env['ANDROID_SDK_ROOT'], join(home, 'Android', 'Sdk'), join(home, 'Library', 'Android', 'sdk')].find((path) => path && existsSync(path));
+  const sdk = [
+    process.env['ANDROID_HOME'],
+    process.env['ANDROID_SDK_ROOT'],
+    join(home, 'Android', 'Sdk'),
+    join(home, 'Library', 'Android', 'sdk'),
+    process.env['LOCALAPPDATA'] && join(process.env['LOCALAPPDATA'], 'Android', 'Sdk'),
+  ].find((path) => path && existsSync(path));
   const dirs: string[] = [];
   if (sdk) {
     dirs.push(join(sdk, 'platform-tools'));
@@ -178,6 +207,12 @@ function toolPaths(): string[] {
 function childEnv(): NodeJS.ProcessEnv {
   const env = { ...process.env };
   env['ELECTRON_RUN_AS_NODE'] = '1';
+  // Windows env keys are case-insensitive; drop every PATH variant so the child sees only the prepended one
+  for (const key of Object.keys(env)) {
+    if (key.toUpperCase() === 'PATH') {
+      delete env[key];
+    }
+  }
   env['PATH'] = [...toolPaths(), process.env['PATH'] ?? ''].join(delimiter);
   return env;
 }
@@ -196,14 +231,14 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
     const { packageName, apply, user } = options as { packageName?: unknown; apply?: unknown; user?: unknown };
     const name = typeof packageName === 'string' ? packageName.trim() : '';
     if (!name) {
-      throw new Error('Package name required');
+      throw new Error(t('packageNameRequired'));
     }
     const args = [coreScript, '--registry', ensureRegistry()];
     if (apply) {
       args.push('--apply');
     }
     if (typeof user !== 'number' || !Number.isInteger(user) || user <= 0) {
-      throw new Error('Space selection required');
+      throw new Error(t('spaceRequired'));
     }
     args.push('--user', String(user));
     args.push(name);
@@ -239,6 +274,14 @@ function createWindow(): void {
 
 // Electron withholds `ready` until the ESM entry finishes evaluating, so a top-level `await app.whenReady()` here would deadlock.
 app.on('ready', () => {
+  setLang(readLang());
+  ipcMain.handle('lang', (_event, current?: unknown) => {
+    if (current === 'ru' || current === 'en') {
+      setLang(current);
+      saveLang(current);
+    }
+    return getLang();
+  });
   ipcMain.handle('registry:list', () => readRegistry().packages);
   ipcMain.handle('registry:save', savePackageAndIdentify);
   ipcMain.handle('registry:remove', removePackage);
@@ -261,7 +304,7 @@ app.on('ready', () => {
         child.stdout.on('data', (chunk: Buffer) => (out += chunk));
         child.stderr.on('data', (chunk: Buffer) => (err += chunk));
         child.on('error', reject);
-        child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || `users exited with ${code}`))));
+        child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || t('usersExited', { code })))));
       });
       return JSON.parse(stdout) as SpaceUser[];
     } catch {
@@ -277,7 +320,7 @@ app.on('ready', () => {
         child.stdout.on('data', (chunk: Buffer) => (out += chunk));
         child.stderr.on('data', (chunk: Buffer) => (err += chunk));
         child.on('error', reject);
-        child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || `device-info exited with ${code}`))));
+        child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || t('deviceInfoExited', { code })))));
       });
       return JSON.parse(stdout) as DeviceInfo;
     } catch (error) {
