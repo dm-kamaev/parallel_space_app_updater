@@ -188,11 +188,10 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
     event.sender.send('exit', code);
   };
   try {
-    const { packageName, apk, apply, user } = options as { packageName?: unknown; apk?: unknown; apply?: unknown; user?: unknown };
+    const { packageName, apply, user } = options as { packageName?: unknown; apply?: unknown; user?: unknown };
     const name = typeof packageName === 'string' ? packageName.trim() : '';
-    const apkPath = typeof apk === 'string' ? apk.trim() : '';
-    if (!name && !apkPath) {
-      throw new Error('Package name or APK required');
+    if (!name) {
+      throw new Error('Package name required');
     }
     const args = [coreScript, '--registry', ensureRegistry()];
     if (apply) {
@@ -202,12 +201,7 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
       throw new Error('Space selection required');
     }
     args.push('--user', String(user));
-    if (name) {
-      args.push(name);
-    }
-    if (apkPath) {
-      args.push(apkPath);
-    }
+    args.push(name);
     const child = spawn(process.execPath, args, { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
     for (const stream of [child.stdout, child.stderr]) {
       if (!stream) {

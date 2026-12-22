@@ -28,7 +28,7 @@ interface UpdaterApi {
   savePackage(name: string, entry: { url: string; userAgent: string; allowUnauthorized: boolean } | { apkPath: string }): Promise<string>;
   removePackage(name: string): Promise<void>;
   pickApk(): Promise<string | null>;
-  run(options: { packageName: string; apk?: string | undefined; apply: boolean; user: number }): Promise<void>;
+  run(options: { packageName: string; apply: boolean; user: number }): Promise<void>;
   deviceInfo(): Promise<DeviceInfo>;
   listUsers(): Promise<SpaceUser[]>;
   onLog(callback: (line: string) => void): void;

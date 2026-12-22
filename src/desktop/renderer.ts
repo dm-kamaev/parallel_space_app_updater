@@ -1,9 +1,6 @@
 const select = document.getElementById('package') as HTMLSelectElement;
 const spaceSelect = document.getElementById('space') as HTMLSelectElement;
-const customRow = document.getElementById('custom')!;
 const deviceView = document.getElementById('device')!;
-const apkInput = document.getElementById('apk') as HTMLInputElement;
-const browse = document.getElementById('browse') as HTMLButtonElement;
 const preflight = document.getElementById('preflight') as HTMLButtonElement;
 const updateButton = document.getElementById('update') as HTMLButtonElement;
 const status = document.getElementById('status')!;
@@ -31,16 +28,12 @@ let lastApply = false;
 let packages: Record<string, PackageEntry> = {};
 let usersLoaded = false;
 
-function customMode(): boolean {
-  return select.value === '';
-}
-
 function newMode(): boolean {
   return select.value === NEW_PACKAGE;
 }
 
 function setEnabled(enabled: boolean): void {
-  for (const element of [preflight, updateButton, select, spaceSelect, browse, editSave, editRemove]) {
+  for (const element of [preflight, updateButton, select, spaceSelect, editSave, editRemove]) {
     element.disabled = !enabled;
   }
   if (newMode() || !spaceSelect.value) {
@@ -58,8 +51,7 @@ function applySource(): void {
 }
 
 function syncUi(): void {
-  customRow.hidden = !customMode();
-  const entry = customMode() || newMode() ? undefined : packages[select.value];
+  const entry = newMode() ? undefined : packages[select.value];
   editName.value = entry ? select.value : '';
   editUrl.value = entry?.url ?? '';
   editApk.value = entry?.apk ?? '';
@@ -86,10 +78,6 @@ async function refreshPackages(selected?: string): Promise<void> {
   newPackage.value = NEW_PACKAGE;
   newPackage.textContent = '＋ New package…';
   select.append(newPackage);
-  const custom = document.createElement('option');
-  custom.value = '';
-  custom.textContent = 'Custom APK…';
-  select.append(custom);
   select.value = selected && selected in packages ? selected : (Object.keys(packages)[0] ?? '');
   syncUi();
 }
@@ -124,7 +112,9 @@ async function refreshDevice(): Promise<void> {
     const info = await window.updater.deviceInfo();
     if (info.state === 'device') {
       deviceView.classList.remove('missing');
-      deviceView.textContent = `${info.manufacturer} ${info.model} · Android ${info.android}`;
+      const line = document.createElement('strong');
+      line.textContent = `${info.manufacturer} ${info.model} · Android ${info.android}`;
+      deviceView.replaceChildren(line);
     } else {
       deviceView.classList.add('missing');
       deviceView.textContent = info.error ?? 'Not connected';
@@ -143,17 +133,12 @@ async function run(apply: boolean): Promise<void> {
     status.textContent = 'Save the package first';
     return;
   }
-  const packageName = customMode() ? '' : select.value;
-  const apk = customMode() ? apkInput.value.trim() : '';
-  if (customMode() && !apk) {
-    status.textContent = 'APK file required';
-    return;
-  }
+  const packageName = select.value;
   if (!spaceSelect.value) {
     status.textContent = 'Select a space first';
     return;
   }
-  if (apply && !confirm(`Install ${packageName || apk}?`)) {
+  if (apply && !confirm(`Install ${packageName}?`)) {
     return;
   }
   running = true;
@@ -164,7 +149,7 @@ async function run(apply: boolean): Promise<void> {
   logView.scrollTop = 0;
   const user = Number(spaceSelect.value);
   try {
-    await window.updater.run({ packageName, apk: apk || undefined, apply, user });
+    await window.updater.run({ packageName, apply, user });
   } catch (error) {
     appendLog(String((error as Error).message ?? error), 'err');
     running = false;
@@ -212,12 +197,6 @@ window.updater.onExit((code) => {
 
 preflight.addEventListener('click', () => run(false));
 updateButton.addEventListener('click', () => run(true));
-browse.addEventListener('click', async () => {
-  const path = await window.updater.pickApk();
-  if (path) {
-    apkInput.value = path;
-  }
-});
 select.addEventListener('change', syncUi);
 spaceSelect.addEventListener('change', syncUi);
 editSource.addEventListener('change', applySource);
