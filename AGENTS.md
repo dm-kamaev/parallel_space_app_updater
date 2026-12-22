@@ -31,26 +31,26 @@ All `package.json` scripts (`npm test`, `npm run typecheck`, `npm run app`, `npm
 Read-only preflight with automatic download:
 
 ```bash
-./update_parallel.ts --user N PACKAGE
+./src/cli/update_parallel.ts --user N PACKAGE
 ```
 
 Read-only preflight with an existing APK:
 
 ```bash
-./update_parallel.ts --user N PACKAGE path/to/app.apk
+./src/cli/update_parallel.ts --user N PACKAGE path/to/app.apk
 ```
 
 Read-only preflight with only an APK (PACKAGE is read from the APK via `aapt`):
 
 ```bash
-./update_parallel.ts --user N path/to/app.apk
+./src/cli/update_parallel.ts --user N path/to/app.apk
 ```
 
 Apply an update:
 
 ```bash
-./update_parallel.ts --user N PACKAGE --apply
-./update_parallel.ts --user N PACKAGE path/to/app.apk --apply
+./src/cli/update_parallel.ts --user N PACKAGE --apply
+./src/cli/update_parallel.ts --user N PACKAGE path/to/app.apk --apply
 ```
 
 `--registry PATH` reads the download registry from another file (used by the desktop app so downloads land in a writable directory).
@@ -78,7 +78,7 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 
 ## Desktop app
 
-`src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/update_parallel.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core and the desktop shell are compiled by `make build` (`tsc -p tsconfig.build.json` and `tsc -p tsconfig.desktop.json`).
+`src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/cli/update_parallel.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core and the desktop shell are compiled by `make build` (`tsc -p tsconfig.build.json` and `tsc -p tsconfig.desktop.json`).
 
 - The GUI copies `app_links.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
 - The `RU | EN` language select (top right) switches the interface language — labels, statuses, `confirm()` dialogs and main-process errors, all keyed in `src/desktop/i18n.ts` (`data-i18n`/`data-i18n-ph`/`data-i18n-title` attributes in `index.html`). The choice persists in `<userData>/settings.json` and defaults to `app.getLocale()`; the log pane keeps the core CLI's English output because `logClass` and the CDP checks match its English prefixes.
@@ -98,7 +98,7 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 
 ## Project files
 
-- `update_parallel.ts`: CLI entry (argument parsing and default registry path).
+- `src/cli/update_parallel.ts`: CLI entry (argument parsing and default registry path).
 - `src/core/`: layered core — `core.ts` (pure parsing/validation), `exec.ts` (process runner), `adb.ts` and `apk.ts` (device/APK adapters), `download.ts` (registry and HTTPS downloads), `update.ts` (orchestration).
 - `test/test_update_parallel.test.ts`: Node built-in test suite.
 - `app_links.json`: package-to-APK download registry.

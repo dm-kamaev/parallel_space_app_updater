@@ -9,7 +9,7 @@ import { apkLocalPath, apkStoragePath } from './storage.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
-const coreScript = join(root, 'dist', 'update_parallel.js');
+const coreScript = join(root, 'dist', 'cli', 'update_parallel.js');
 const bundledRegistry = join(root, 'app_links.json');
 
 let mainWindow: BrowserWindow | null = null;

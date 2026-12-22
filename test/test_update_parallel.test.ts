@@ -238,7 +238,7 @@ test('stores picked APK paths relative to the registry directory', () => {
 });
 
 test('identify rejects URLs that are missing or not HTTPS', (context) => {
-  const cli = fileURLToPath(new URL('../update_parallel.ts', import.meta.url));
+  const cli = fileURLToPath(new URL('../src/cli/update_parallel.ts', import.meta.url));
   // the runner exports NODE_V8_COVERAGE into inherited envs; point the CLI child at a scratch dir
   // so its coverage is not merged into this test run's report
   const scratch = mkdtempSync(join(tmpdir(), 'parallel-child-coverage-'));
@@ -256,7 +256,7 @@ test('identify rejects URLs that are missing or not HTTPS', (context) => {
 });
 
 test('identify reads the package name from a local APK without a destination', (context) => {
-  const cli = fileURLToPath(new URL('../update_parallel.ts', import.meta.url));
+  const cli = fileURLToPath(new URL('../src/cli/update_parallel.ts', import.meta.url));
   const scratch = mkdtempSync(join(tmpdir(), 'parallel-child-coverage-'));
   context.after(() => rmSync(scratch, { recursive: true, force: true }));
   const bin = mkdtempSync(join(tmpdir(), 'parallel-stub-aapt-'));

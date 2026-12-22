@@ -3,21 +3,21 @@ import { existsSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { deviceInfo, listUsers } from './src/core/adb.ts';
-import { resolveTarget } from './src/core/core.ts';
-import { paint } from './src/core/style.ts';
-import { identify, update } from './src/core/update.ts';
+import { deviceInfo, listUsers } from '../core/adb.ts';
+import { resolveTarget } from '../core/core.ts';
+import { paint } from '../core/style.ts';
+import { identify, update } from '../core/update.ts';
 
-const APP_LINKS = fileURLToPath(new URL('./app_links.json', import.meta.url));
+const APP_LINKS = fileURLToPath(new URL('../../app_links.json', import.meta.url));
 
 function usage(): void {
   const say = (line: string) => console.log(paint('accent', line));
-  say('Usage: node update_parallel.ts [--apply] [--registry PATH] --user N PACKAGE [APK]');
-  say('       node update_parallel.ts [--apply] [--registry PATH] --user N APK');
-  say('       node update_parallel.ts --identify URL DEST [--user-agent UA] [--insecure]');
-  say('       node update_parallel.ts --identify APK');
-  say('       node update_parallel.ts --device-info');
-  say('       node update_parallel.ts --users');
+  say('Usage: node src/cli/update_parallel.ts [--apply] [--registry PATH] --user N PACKAGE [APK]');
+  say('       node src/cli/update_parallel.ts [--apply] [--registry PATH] --user N APK');
+  say('       node src/cli/update_parallel.ts --identify URL DEST [--user-agent UA] [--insecure]');
+  say('       node src/cli/update_parallel.ts --identify APK');
+  say('       node src/cli/update_parallel.ts --device-info');
+  say('       node src/cli/update_parallel.ts --users');
   say('Without APK, downloads PACKAGE from the registry (app_links.json by default)');
   say('With only an APK, PACKAGE is read from the APK');
   say('--identify prints {"packageName": …} as the last stdout line; with a URL it downloads to DEST, with a local APK it reads the file as-is');

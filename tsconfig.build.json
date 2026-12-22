@@ -6,11 +6,12 @@
     "strict": true,
     "noEmit": false,
     "outDir": "dist",
+    "rootDir": "src",
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["update_parallel.ts"]
+  "include": ["src/cli/update_parallel.ts"]
 }
