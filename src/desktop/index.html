@@ -24,6 +24,9 @@
   }
   button.secondary { background: #e5e5ea; color: #1c1c1e; }
   button.danger { background: #ff453a; margin-left: auto; }
+  #edit-save { background: #34c759; }
+  #actions { margin-top: 16px; }
+  #new-package { padding: 7px 12px; flex: none; }
   button:disabled { opacity: 0.4; cursor: default; }
   details { margin-bottom: 10px; }
   summary { cursor: pointer; color: #6e6e73; user-select: none; }
@@ -64,17 +67,13 @@
     </span>
   </div>
   <div class="row">
-    <label for="package" data-i18n="package">Package</label>
-    <select id="package"></select>
-  </div>
-  <div class="row">
     <label for="space" data-i18n="space">Space</label>
     <select id="space"><option value="" disabled data-i18n="selectSpace">Select space…</option></select>
   </div>
   <div class="row">
-    <button id="preflight" class="secondary" data-i18n="check">Check</button>
-    <button id="update" data-i18n="update">Update</button>
-    <span id="status">Idle</span>
+    <label for="package" data-i18n="package">Package</label>
+    <select id="package"></select>
+    <button id="new-package" class="secondary" data-i18n-title="newPackage">＋</button>
   </div>
   <details id="editor">
     <summary data-i18n="editPackages">Edit packages</summary>
@@ -108,6 +107,11 @@
       <button id="edit-remove" class="danger" data-i18n="remove">Remove</button>
     </div>
   </details>
+  <div class="row" id="actions">
+    <button id="preflight" class="secondary" data-i18n="check">Check</button>
+    <button id="update" data-i18n="update">Update</button>
+    <span id="status">Idle</span>
+  </div>
   <pre id="log"></pre>
   <div id="version"></div>
   <script type="module" src="renderer.js"></script>

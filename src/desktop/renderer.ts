@@ -23,26 +23,29 @@ const editTls = document.getElementById('edit-tls') as HTMLInputElement;
 const editSave = document.getElementById('edit-save') as HTMLButtonElement;
 const editRemove = document.getElementById('edit-remove') as HTMLButtonElement;
 const editor = document.getElementById('editor') as HTMLDetailsElement;
+const newPackageButton = document.getElementById('new-package') as HTMLButtonElement;
 const langSelect = document.getElementById('lang') as HTMLSelectElement;
-
-const NEW_PACKAGE = '(new)';
 
 let running = false;
 let lastApply = false;
 let packages: Record<string, PackageEntry> = {};
 let usersLoaded = false;
+let creatingNew = false;
 
 function newMode(): boolean {
-  return select.value === NEW_PACKAGE;
+  return creatingNew;
 }
 
 function setEnabled(enabled: boolean): void {
-  for (const element of [preflight, updateButton, select, spaceSelect, editSave, editRemove]) {
+  for (const element of [preflight, updateButton, select, spaceSelect, editSave, editRemove, newPackageButton]) {
     element.disabled = !enabled;
   }
-  if (newMode() || !spaceSelect.value) {
+  if (newMode() || !select.value || !spaceSelect.value) {
     preflight.disabled = true;
     updateButton.disabled = true;
+  }
+  if (newMode()) {
+    newPackageButton.disabled = true;
   }
 }
 
@@ -76,6 +79,9 @@ function applyLang(): void {
   for (const element of document.querySelectorAll<HTMLInputElement>('[data-i18n-ph]')) {
     element.placeholder = t(element.dataset['i18nPh'] as MessageKey);
   }
+  for (const element of document.querySelectorAll<HTMLElement>('[data-i18n-title]')) {
+    element.title = t(element.dataset['i18nTitle'] as MessageKey);
+  }
   langSelect.value = getLang();
 }
 
@@ -96,10 +102,6 @@ function switchLang(next: Lang): void {
   if (status.textContent === en.idle || status.textContent === ru.idle) {
     status.textContent = t('idle');
   }
-  const newOption = select.querySelector(`option[value="${NEW_PACKAGE}"]`);
-  if (newOption) {
-    newOption.textContent = t('newPackage');
-  }
 }
 
 async function refreshPackages(selected?: string): Promise<void> {
@@ -111,10 +113,7 @@ async function refreshPackages(selected?: string): Promise<void> {
     option.textContent = packageName;
     select.append(option);
   }
-  const newPackage = document.createElement('option');
-  newPackage.value = NEW_PACKAGE;
-  newPackage.textContent = t('newPackage');
-  select.append(newPackage);
+  creatingNew = false;
   select.value = selected && selected in packages ? selected : (Object.keys(packages)[0] ?? '');
   syncUi();
 }
@@ -234,10 +233,19 @@ window.updater.onExit((code) => {
 
 preflight.addEventListener('click', () => run(false));
 updateButton.addEventListener('click', () => run(true));
-select.addEventListener('change', syncUi);
+select.addEventListener('change', () => {
+  creatingNew = false;
+  syncUi();
+});
 spaceSelect.addEventListener('change', syncUi);
 editSource.addEventListener('change', applySource);
 langSelect.addEventListener('change', () => switchLang(langSelect.value as Lang));
+
+newPackageButton.addEventListener('click', () => {
+  creatingNew = true;
+  select.value = '';
+  syncUi();
+});
 
 editBrowse.addEventListener('click', async () => {
   const path = await window.updater.pickApk();
