@@ -33,6 +33,11 @@
   details[open] summary { margin-bottom: 10px; }
   .check { display: flex; gap: 6px; align-items: center; color: #6e6e73; min-width: 0; }
   .check input { flex: none; min-width: 0; }
+  .hint {
+    display: inline-flex; width: 16px; height: 16px; align-items: center; justify-content: center;
+    border: 1px solid #d1d1d6; border-radius: 50%; background: #fff; color: #6e6e73;
+    font-size: 11px; cursor: help; user-select: none;
+  }
   #status { color: #6e6e73; }
   #device.missing { color: #ff453a; }
   #lang-group { display: flex; gap: 8px; align-items: center; margin-left: auto; }
@@ -100,7 +105,7 @@
       <input id="edit-ua" data-i18n-ph="optional" placeholder="optional">
     </div>
     <div class="row" id="edit-tls-row">
-      <label class="check"><input id="edit-tls" type="checkbox"> <span data-i18n="skipTls">Skip TLS verification</span></label>
+      <label class="check"><input id="edit-tls" type="checkbox"> <span data-i18n="skipTls">Skip TLS verification</span> <span class="hint" data-i18n-title="skipTlsHint">?</span></label>
     </div>
     <div class="row">
       <button id="edit-save" data-i18n="save">Save</button>

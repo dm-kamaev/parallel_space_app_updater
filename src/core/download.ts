@@ -116,7 +116,7 @@ export async function downloadToFile(url: URL, apkPath: string, userAgent?: stri
 
   console.log(paint('text', `Downloading ${url}`));
   if (allowUnauthorized) {
-    console.warn(paint('warning', 'WARNING: TLS verification is disabled for this download; APK signature verification is still required'));
+    console.warn(paint('warning', 'WARNING: TLS verification disabled — the CDN cert is issued by Минцифры, not in the global trust store; APK signature is still verified'));
   }
   const { stream: body, total } = await openDownloadStream(url, userAgent, allowUnauthorized);
   try {

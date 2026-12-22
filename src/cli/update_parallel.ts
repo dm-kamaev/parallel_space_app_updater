@@ -21,6 +21,7 @@ function usage(): void {
   say('Without APK, downloads PACKAGE from the registry (app_links.json by default)');
   say('With only an APK, PACKAGE is read from the APK');
   say('--identify prints {"packageName": …} as the last stdout line; with a URL it downloads to DEST, with a local APK it reads the file as-is');
+  say('--insecure skips TLS verification: some CDN certs are issued by Минцифры, whose roots are not in the global trust store; APK signature is still verified');
   say('--users prints [{"id": …, "name": …}, …] for the connected device');
   say('--user N is required: the secondary space to update');
 }
