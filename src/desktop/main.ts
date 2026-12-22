@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { apkLocalPath, apkStoragePath } from './storage.js';
@@ -101,8 +101,13 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
     if (!existsSync(picked) || !statSync(picked).isFile()) {
       throw new Error(`APK does not exist: ${picked}`);
     }
-    saved = { apk: apkLocalPath(picked, registryDir) };
-    identifySource = picked;
+    const stored = join(registryDir, 'apks', basename(picked));
+    if (resolve(picked) !== resolve(stored)) {
+      mkdirSync(dirname(stored), { recursive: true });
+      copyFileSync(picked, stored);
+    }
+    saved = { apk: apkLocalPath(stored, registryDir) };
+    identifySource = stored;
   } else {
     if (typeof fields.url !== 'string') {
       throw new Error('Download URL required');
