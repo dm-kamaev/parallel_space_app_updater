@@ -5,6 +5,7 @@ import { dirname, resolve } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { UpdateError } from './core.ts';
+import { t } from './i18n.ts';
 import { paint } from './style.ts';
 
 const REGISTRY_VERSION = 1;
@@ -26,10 +27,10 @@ interface Registry {
 export function loadRegistry(registryPath: string): Record<string, RegistryEntry> {
   const registry = JSON.parse(readFileSync(registryPath, 'utf8')) as Registry;
   if (registry.version !== REGISTRY_VERSION) {
-    throw new UpdateError(`Unsupported registry version: ${String(registry.version)} (expected ${REGISTRY_VERSION})`);
+    throw new UpdateError(t('registryVersion', { version: String(registry.version), expected: REGISTRY_VERSION }));
   }
   if (!registry.packages || typeof registry.packages !== 'object') {
-    throw new UpdateError('Registry has no packages object');
+    throw new UpdateError(t('registryNoPackages'));
   }
   return registry.packages;
 }
@@ -65,7 +66,7 @@ function downloadProgress(total: number | undefined): Transform {
         }
       } else if (received >= nextReport) {
         nextReport += 10 * 1024 * 1024;
-        console.log(paint('dim', `${formatBytes(received)} downloaded`));
+        console.log(paint('dim', t('downloadedBytes', { size: formatBytes(received) })));
       }
       callback(null, chunk);
     },
@@ -79,12 +80,12 @@ function httpsResponse(url: URL, headers: Record<string, string>, allowUnauthori
       if (status >= 300 && status < 400 && response.headers.location) {
         response.resume();
         if (redirects === 0) {
-          reject(new UpdateError('Too many download redirects'));
+          reject(new UpdateError(t('tooManyRedirects')));
           return;
         }
         const next = new URL(response.headers.location, url);
         if (next.protocol !== 'https:') {
-          reject(new UpdateError('APK redirects must use HTTPS'));
+          reject(new UpdateError(t('redirectsMustBeHttps')));
           return;
         }
         resolve(httpsResponse(next, headers, allowUnauthorized, redirects - 1));
@@ -92,7 +93,7 @@ function httpsResponse(url: URL, headers: Record<string, string>, allowUnauthori
       }
       resolve(response);
     });
-    request.on('error', (error) => reject(new UpdateError(`Download failed: ${error.message}`)));
+    request.on('error', (error) => reject(new UpdateError(t('downloadFailed', { message: error.message }))));
   });
 }
 
@@ -102,21 +103,21 @@ async function openDownloadStream(url: URL, userAgent?: string, allowUnauthorize
   const status = response.statusCode ?? 0;
   if (status !== 200) {
     response.resume();
-    throw new UpdateError(`Download failed: HTTP ${status}`);
+    throw new UpdateError(t('downloadFailedHttp', { status }));
   }
   return { stream: response, total: parseContentLength(response.headers['content-length']) };
 }
 
 export async function downloadToFile(url: URL, apkPath: string, userAgent?: string, allowUnauthorized = false): Promise<void> {
   if (url.protocol !== 'https:') {
-    throw new UpdateError('APK downloads must use HTTPS');
+    throw new UpdateError(t('apkMustBeHttps'));
   }
   mkdirSync(dirname(apkPath), { recursive: true });
   const temporaryPath = `${apkPath}.${process.pid}.download`;
 
-  console.log(paint('text', `Downloading ${url}`));
+  console.log(paint('text', t('downloading', { url: String(url) })));
   if (allowUnauthorized) {
-    console.warn(paint('warning', 'WARNING: TLS verification disabled — the CDN cert is issued by Минцифры, not in the global trust store; APK signature is still verified'));
+    console.warn(paint('warning', t('tlsDisabled')));
   }
   const { stream: body, total } = await openDownloadStream(url, userAgent, allowUnauthorized);
   try {
@@ -125,13 +126,13 @@ export async function downloadToFile(url: URL, apkPath: string, userAgent?: stri
   } finally {
     rmSync(temporaryPath, { force: true });
   }
-  console.log(paint('text', `Downloaded ${apkPath}`));
+  console.log(paint('text', t('downloadedFile', { path: apkPath })));
 }
 
 export async function downloadApk(packageName: string, registryPath: string): Promise<string> {
   const entry = loadRegistry(registryPath)[packageName];
   if (!entry || typeof entry.apk !== 'string') {
-    throw new UpdateError(`No download link registered for ${packageName}`);
+    throw new UpdateError(t('noDownloadLink', { packageName }));
   }
   const apkPath = resolve(dirname(registryPath), entry.apk);
   if (typeof entry.url !== 'string') {

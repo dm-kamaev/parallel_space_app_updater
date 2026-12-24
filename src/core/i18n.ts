@@ -1,0 +1,141 @@
+export type Lang = 'en' | 'ru';
+
+export const en = {
+  usage: 'Usage: node src/cli/main.ts [--apply] [--registry PATH] --user N PACKAGE [APK]',
+  usageNoApk: 'Without APK, downloads PACKAGE from the registry (registry.json by default)',
+  usageOnlyApk: 'With only an APK, PACKAGE is read from the APK',
+  usageIdentify: '--identify prints {"packageName": …} as the last stdout line; with a URL it downloads to DEST, with a local APK it reads the file as-is',
+  usageInsecure: '--insecure skips TLS verification: some CDN certs are issued by Минцифры, whose roots are not in the global trust store; APK signature is still verified',
+  usageUsers: '--users prints [{"id": …, "name": …}, …] for the connected device',
+  usageLang: '--lang en|ru sets the output language (English by default)',
+  usageUser: '--user N is required: the secondary space to update',
+  errorLine: 'ERROR: ${message}',
+  userRequired: '--user N is required',
+  invalidUserId: 'Invalid user id: ${user}',
+  unsupportedLang: 'Unsupported language: ${lang} (use en or ru)',
+  readPackageName: 'Read package name from ${path}',
+  checking: 'Checking ${packageName}',
+  checksPassed: 'Checks passed: ${packageName} version ${from} -> ${to}',
+  readOnly: 'Read-only mode; rerun with --apply to update',
+  updated: 'Updated ${packageName}; main space removed and Parallel Space data preserved',
+  removeMainManually: 'WARNING: remove the temporarily installed main-space app manually',
+  urlRequired: 'Download URL required',
+  apkMustBeHttps: 'APK downloads must use HTTPS',
+  apkDestinationRequired: 'APK destination required',
+  connectDevice: 'Connect exactly one authorized Android device',
+  providePackageOrApk: 'Provide PACKAGE or an APK file',
+  apkMissing: 'APK does not exist: ${path}',
+  apkPackageMismatch: 'APK package is ${actual}, expected ${expected}',
+  certDiffers: 'APK signing certificate differs from the installed app',
+  splitsRemain: 'Update did not remove the obsolete split APKs',
+  versionMismatch: 'Installed version is ${actual}, expected ${expected}',
+  dataChanged: 'Parallel Space data directory changed; app data may have been reset',
+  packageNotInstalled: 'Package is not installed: ${packageName}; add the app via the Parallel Space UI first, then this tool can update it',
+  cannotParsePackage: 'Cannot parse package details: ${packageName}',
+  cannotReadUsers: 'Cannot read the device user list',
+  mainSpaceTarget: 'Main space cannot be the update target',
+  notInstalledInUser: 'Target app is not installed in user ${user}; add the app via the Parallel Space UI first, then this tool can update it',
+  eraseMainData: 'Refusing to erase existing main-space data for ${packageName}',
+  dataDirMissing: 'Parallel Space data directory is missing or unexpected (user ${user})',
+  refusingDowngrade: 'Refusing downgrade from ${from} to ${to}',
+  splitsSupported: 'Only base and config.arm64_v8a splits are supported',
+  lacksArm64: 'New APK lacks ARM64 libraries required to replace the ABI split',
+  registryVersion: 'Unsupported registry version: ${version} (expected ${expected})',
+  registryNoPackages: 'Registry has no packages object',
+  tooManyRedirects: 'Too many download redirects',
+  redirectsMustBeHttps: 'APK redirects must use HTTPS',
+  downloadFailed: 'Download failed: ${message}',
+  downloadFailedHttp: 'Download failed: HTTP ${status}',
+  noDownloadLink: 'No download link registered for ${packageName}',
+  downloading: 'Downloading ${url}',
+  downloadedBytes: '${size} downloaded',
+  downloadedFile: 'Downloaded ${path}',
+  tlsDisabled: 'WARNING: TLS verification disabled — the CDN cert is issued by Минцифры, not in the global trust store; APK signature is still verified',
+  toolMissing: 'Required tool is missing: ${tool}',
+  emptyCommand: 'Empty command',
+  commandFailed: 'Command failed: ${command}\n${details}',
+  airplaneState: 'Cannot read airplane mode state',
+  airplaneNotChanged: 'Airplane mode did not change to ${value}',
+  cannotReadApk: 'Cannot read APK package and version',
+  cannotVerifySignature: 'Cannot verify APK signature: ${path}',
+};
+
+export const ru: Record<keyof typeof en, string> = {
+  usage: 'Использование: node src/cli/main.ts [--apply] [--registry PATH] --user N PACKAGE [APK]',
+  usageNoApk: 'Без APK скачивает PACKAGE из реестра (registry.json по умолчанию)',
+  usageOnlyApk: 'Если передан только APK, PACKAGE читается из него',
+  usageIdentify: '--identify печатает {"packageName": …} последней строкой stdout; с URL скачивает в DEST, с локальным APK читает файл как есть',
+  usageInsecure: '--insecure отключает проверку TLS: сертификаты некоторых CDN выданы Минцифры, их корни отсутствуют в глобальном хранилище; подпись APK всё равно проверяется',
+  usageUsers: '--users печатает [{"id": …, "name": …}, …] для подключённого устройства',
+  usageLang: '--lang en|ru задаёт язык вывода (по умолчанию английский)',
+  usageUser: '--user N обязателен: обновляемое второе пространство',
+  errorLine: 'ОШИБКА: ${message}',
+  userRequired: '--user N обязателен',
+  invalidUserId: 'Некорректный id пользователя: ${user}',
+  unsupportedLang: 'Неподдерживаемый язык: ${lang} (доступны en и ru)',
+  readPackageName: 'Имя пакета прочитано из ${path}',
+  checking: 'Проверяем ${packageName}',
+  checksPassed: 'Проверки пройдены: ${packageName} версия ${from} -> ${to}',
+  readOnly: 'Режим только чтения; повторите с --apply для обновления',
+  updated: 'Обновлено ${packageName}; основное пространство удалено, данные Parallel Space сохранены',
+  removeMainManually: 'ПРЕДУПРЕЖДЕНИЕ: удалите временно установленное приложение из основного пространства вручную',
+  urlRequired: 'Укажите URL загрузки',
+  apkMustBeHttps: 'Загрузка APK только по HTTPS',
+  apkDestinationRequired: 'Укажите путь назначения APK',
+  connectDevice: 'Подключите ровно одно авторизованное устройство Android',
+  providePackageOrApk: 'Укажите PACKAGE или файл APK',
+  apkMissing: 'APK не существует: ${path}',
+  apkPackageMismatch: 'В APK пакет ${actual}, ожидался ${expected}',
+  certDiffers: 'Сертификат подписи APK отличается от установленного приложения',
+  splitsRemain: 'Обновление не удалило устаревшие split-APK',
+  versionMismatch: 'Установлена версия ${actual}, ожидалась ${expected}',
+  dataChanged: 'Каталог данных Parallel Space изменился; данные приложения могли быть сброшены',
+  packageNotInstalled: 'Пакет не установлен: ${packageName}; сначала добавьте приложение через интерфейс Parallel Space, затем этим инструментом его можно обновить',
+  cannotParsePackage: 'Не удалось разобрать данные пакета: ${packageName}',
+  cannotReadUsers: 'Не удалось прочитать список пользователей устройства',
+  mainSpaceTarget: 'Основное пространство не может быть целью обновления',
+  notInstalledInUser: 'Приложение не установлено в пользователе ${user}; сначала добавьте приложение через интерфейс Parallel Space, затем этим инструментом его можно обновить',
+  eraseMainData: 'Отказываемся стирать существующие данные основного пространства для ${packageName}',
+  dataDirMissing: 'Каталог данных Parallel Space отсутствует или неожидан (пользователь ${user})',
+  refusingDowngrade: 'Отказ от понижения версии с ${from} до ${to}',
+  splitsSupported: 'Поддерживаются только split base и config.arm64_v8a',
+  lacksArm64: 'В новом APK нет библиотек ARM64, необходимых для замены ABI-split',
+  registryVersion: 'Неподдерживаемая версия реестра: ${version} (ожидалась ${expected})',
+  registryNoPackages: 'В реестре нет объекта packages',
+  tooManyRedirects: 'Слишком много перенаправлений при загрузке',
+  redirectsMustBeHttps: 'Перенаправления APK должны использовать HTTPS',
+  downloadFailed: 'Ошибка загрузки: ${message}',
+  downloadFailedHttp: 'Ошибка загрузки: HTTP ${status}',
+  noDownloadLink: 'Для ${packageName} не зарегистрирована ссылка на загрузку',
+  downloading: 'Загружаем ${url}',
+  downloadedBytes: 'загружено ${size}',
+  downloadedFile: 'Загружено ${path}',
+  tlsDisabled: 'ПРЕДУПРЕЖДЕНИЕ: проверка TLS отключена — сертификат CDN выдан Минцифры и отсутствует в глобальном хранилище; подпись APK всё равно проверяется',
+  toolMissing: 'Отсутствует необходимый инструмент: ${tool}',
+  emptyCommand: 'Пустая команда',
+  commandFailed: 'Команда не выполнена: ${command}\n${details}',
+  airplaneState: 'Не удалось прочитать состояние авиарежима',
+  airplaneNotChanged: 'Авиарежим не переключился на ${value}',
+  cannotReadApk: 'Не удалось прочитать имя пакета и версию APK',
+  cannotVerifySignature: 'Не удалось проверить подпись APK: ${path}',
+};
+
+export type MessageKey = keyof typeof en;
+
+let current: Lang = 'en';
+
+export function setLang(lang: Lang): void {
+  current = lang;
+}
+
+export function getLang(): Lang {
+  return current;
+}
+
+export function t(key: MessageKey, params?: Record<string, string | number | null>): string {
+  const text = (current === 'ru' ? ru : en)[key];
+  if (!params) {
+    return text;
+  }
+  return text.replace(/\$\{(\w+)\}/g, (slot, name) => String(params[name as keyof typeof params] ?? slot));
+}

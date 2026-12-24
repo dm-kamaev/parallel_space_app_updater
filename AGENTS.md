@@ -65,6 +65,8 @@ Apply an update:
 
 `--user N` is required for preflight and update runs: it names the secondary space to update, which must have the app installed.
 
+`--lang en|ru` selects the output language (English by default). Messages live in `src/core/i18n.ts`; the desktop app passes `--lang` matching its language select, and `logClass` recognizes both languages' prefixes.
+
 ## Verifying the GUI
 
 Launch the app with a CDP port, then drive and assert on the real page instead of trusting the source:
@@ -74,7 +76,7 @@ npx electron . --no-sandbox --remote-debugging-port=9222 &
 curl -s http://127.0.0.1:9222/json/list   # take the page's webSocketDebuggerUrl
 ```
 
-Send `Runtime.evaluate` over that WebSocket (Node 24 has a global `WebSocket`) to read DOM state, click buttons, and read `#log`/`#status` after a run. Example assertions: `#package-name` does not exist, the Package select offers one option per registry entry (no `＋ New package…` entry) and the `＋` button next to it opens the editor with an empty App ID, `#space` offers one option per secondary user from `--users` (no `Auto`) with Check/Update disabled until a space is picked, and a preflight against a real package logs `Checks passed: <id> version <n> -> <n>`. Screenshots for visual checks: `gst-launch-1.0 ximagesrc xid=$(printf 0x%x $W) num-buffers=1 ! videoconvert ! pngenc ! filesink location=shot.png` (window id from `xdotool search --name`).
+Send `Runtime.evaluate` over that WebSocket (Node 24 has a global `WebSocket`) to read DOM state, click buttons, and read `#log`/`#status` after a run. Example assertions: `#package-name` does not exist, the Package select offers one option per registry entry (no `＋ New package…` entry) and the `＋` button next to it opens the editor with an empty App ID, `#space` offers one option per secondary user from `--users` (no `Auto`) with Check/Update disabled until a space is picked, and a preflight against a real package logs `Checks passed: <id> version <n> -> <n>` (`Проверки пройдены: …` when the GUI language is Russian). Screenshots for visual checks: `gst-launch-1.0 ximagesrc xid=$(printf 0x%x $W) num-buffers=1 ! videoconvert ! pngenc ! filesink location=shot.png` (window id from `xdotool search --name`).
 
 GUI changes must be verified this way (build first: `make build`); `make typecheck` does not cover runtime DOM wiring.
 
@@ -83,7 +85,7 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 `src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/cli/main.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core and the desktop shell are compiled by `make build` (`tsc -p tsconfig.build.json` and `tsc -p tsconfig.desktop.json`).
 
 - The GUI copies `registry.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
-- The `RU | EN` language select (top right) switches the interface language — labels, statuses, `confirm()` dialogs and main-process errors, all keyed in `src/desktop/i18n.ts` (`data-i18n`/`data-i18n-ph`/`data-i18n-title` attributes in `index.html`). The choice persists in `<userData>/settings.json` and defaults to `app.getLocale()`; the log pane keeps the core CLI's English output because `logClass` and the CDP checks match its English prefixes.
+- The `RU | EN` language select (top right) switches the interface language — labels, statuses, `confirm()` dialogs and main-process errors, all keyed in `src/desktop/i18n.ts` (`data-i18n`/`data-i18n-ph`/`data-i18n-title` attributes in `index.html`). The choice persists in `<userData>/settings.json` and defaults to `app.getLocale()`; the log pane shows the core CLI output in the same language (the GUI passes `--lang` to its CLI child) and `logClass` matches both languages' prefixes.
 - The `Space` select is filled from the core's `--users` (retried every 5 s until the device answers); Check/Update stay disabled until a space is picked, and the pick passes `--user N` to the run. A device with no secondary space shows `No secondary space found on device`.
 - The registry editor (`Edit packages`) takes an App ID — that is the registry key. It is read-only while an existing entry is shown (the key cannot be renamed, only removed and recreated with the `＋` button).
 - The `＋` button right of the Package select opens the editor for a new entry (App ID empty and read-only) and clears the select; Check and Update stay disabled until it is saved or another package is selected. The editor has one source field holding either a `Download URL` or an APK path (the `Browse…` button fills it); Save classifies the value with `new URL()` — an http(s) URL goes to the existing `{url, …}` payload, anything else to `{apkPath}` — and for a file it reads the id without downloading and stores only `apk`, so runs use that file as-is until a URL is added.
@@ -101,8 +103,8 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 ## Project files
 
 - `src/cli/main.ts`: CLI entry (argument parsing and default registry path).
-- `src/core/`: layered core — `core.ts` (pure parsing/validation), `exec.ts` (process runner), `adb.ts` and `apk.ts` (device/APK adapters), `download.ts` (registry and HTTPS downloads), `update.ts` (orchestration).
-- `test/test_main.cli.test.ts`: Node built-in test suite.
+- `src/core/`: layered core — `core.ts` (pure parsing/validation), `exec.ts` (process runner), `adb.ts` and `apk.ts` (device/APK adapters), `download.ts` (registry and HTTPS downloads), `update.ts` (orchestration), `i18n.ts` (en/ru message dictionaries).
+- `test/test_main.cli.test.ts`, `test/test_i18n.test.ts`: Node built-in test suite.
 - `registry.json`: package-to-APK download registry; git-ignored, keep a local copy (the GUI's first-run seed and `electron-builder.yml` need it).
 - `apks/`: downloaded APK storage; APK files are git-ignored.
 - `Makefile`: all build, test, run, and package commands.

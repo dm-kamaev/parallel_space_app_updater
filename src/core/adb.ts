@@ -2,6 +2,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import type { DeviceInfo, PackageState, SpaceUser } from './core.ts';
 import { MAIN_USER, parseDeviceProps, parsePackageDump, parseUsersList, UpdateError } from './core.ts';
 import { requireTools, run } from './exec.ts';
+import { t } from './i18n.ts';
 
 export function deviceState(): string {
   return run(['adb', 'get-state']).trim();
@@ -38,7 +39,7 @@ export function listUsers(): SpaceUser[] {
 export function getAirplaneMode(): string {
   const value = run(['adb', 'shell', 'settings', 'get', 'global', 'airplane_mode_on']).trim();
   if (value !== '0' && value !== '1') {
-    throw new UpdateError('Cannot read airplane mode state');
+    throw new UpdateError(t('airplaneState'));
   }
   return value;
 }
@@ -52,5 +53,5 @@ export async function setAirplaneMode(enabled: boolean): Promise<void> {
     }
     await delay(250);
   }
-  throw new UpdateError(`Airplane mode did not change to ${expected}`);
+  throw new UpdateError(t('airplaneNotChanged', { value: expected }));
 }

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import { deviceInfo, listUsers } from '../core/adb.ts';
 import { resolveTarget } from '../core/core.ts';
+import { setLang, t } from '../core/i18n.ts';
 import { paint } from '../core/style.ts';
 import { identify, update } from '../core/update.ts';
 
@@ -12,18 +13,19 @@ const REGISTRY = fileURLToPath(new URL('../../registry.json', import.meta.url));
 
 function usage(): void {
   const say = (line: string) => console.log(paint('accent', line));
-  say('Usage: node src/cli/main.ts [--apply] [--registry PATH] --user N PACKAGE [APK]');
+  say(t('usage'));
   say('       node src/cli/main.ts [--apply] [--registry PATH] --user N APK');
   say('       node src/cli/main.ts --identify URL DEST [--user-agent UA] [--insecure]');
   say('       node src/cli/main.ts --identify APK');
   say('       node src/cli/main.ts --device-info');
   say('       node src/cli/main.ts --users');
-  say('Without APK, downloads PACKAGE from the registry (registry.json by default)');
-  say('With only an APK, PACKAGE is read from the APK');
-  say('--identify prints {"packageName": …} as the last stdout line; with a URL it downloads to DEST, with a local APK it reads the file as-is');
-  say('--insecure skips TLS verification: some CDN certs are issued by Минцифры, whose roots are not in the global trust store; APK signature is still verified');
-  say('--users prints [{"id": …, "name": …}, …] for the connected device');
-  say('--user N is required: the secondary space to update');
+  say(t('usageNoApk'));
+  say(t('usageOnlyApk'));
+  say(t('usageIdentify'));
+  say(t('usageInsecure'));
+  say(t('usageUsers'));
+  say(t('usageLang'));
+  say(t('usageUser'));
 }
 
 function parseCli(args: string[]) {
@@ -36,6 +38,7 @@ function parseCli(args: string[]) {
       'device-info': { type: 'boolean', default: false },
       users: { type: 'boolean', default: false },
       user: { type: 'string' },
+      lang: { type: 'string' },
       identify: { type: 'string' },
       'user-agent': { type: 'string' },
       insecure: { type: 'boolean', default: false },
@@ -51,6 +54,14 @@ async function main(): Promise<number> {
   } catch {
     usage();
     return 1;
+  }
+  if (parsed.values.lang !== undefined) {
+    const lang = parsed.values.lang;
+    if (lang !== 'en' && lang !== 'ru') {
+      console.error(paint('error', t('errorLine', { message: t('unsupportedLang', { lang }) })));
+      return 1;
+    }
+    setLang(lang);
   }
   if (parsed.values.help) {
     usage();
@@ -85,7 +96,7 @@ async function main(): Promise<number> {
       console.log(JSON.stringify({ packageName }));
       return 0;
     } catch (error) {
-      console.error(paint('error', `ERROR: ${error instanceof Error ? error.message : String(error)}`));
+      console.error(paint('error', t('errorLine', { message: error instanceof Error ? error.message : String(error) })));
       return 1;
     }
   }
@@ -97,21 +108,23 @@ async function main(): Promise<number> {
   try {
     const target = resolveTarget(positionals);
     if (parsed.values.user === undefined) {
-      throw new Error('--user N is required');
+      throw new Error(t('userRequired'));
     }
     const user = Number(parsed.values.user);
     if (!Number.isInteger(user) || user < 0) {
-      throw new Error(`Invalid user id: ${parsed.values.user}`);
+      throw new Error(t('invalidUserId', { user: parsed.values.user }));
     }
     await update(target.packageName, target.apk, parsed.values.apply, parsed.values.registry ? resolve(parsed.values.registry) : REGISTRY, user);
     return 0;
   } catch (error) {
-    console.error(paint('error', `ERROR: ${error instanceof Error ? error.message : String(error)}`));
+    console.error(paint('error', t('errorLine', { message: error instanceof Error ? error.message : String(error) })));
     return 1;
   }
 }
 
-const invokedPath = process.argv[1];
-if (invokedPath && import.meta.url === pathToFileURL(resolve(invokedPath)).href) {
+// realpath both sides: invocation through a symlink (the installed `parallel_space_app_updater`
+// command) makes argv[1] differ from import.meta.url, which Node resolves to the real file
+const invokedPath = process.argv[1] ? realpathSync(resolve(process.argv[1])) : undefined;
+if (invokedPath && import.meta.url === pathToFileURL(invokedPath).href) {
   process.exitCode = await main();
 }

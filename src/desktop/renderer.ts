@@ -200,16 +200,16 @@ async function run(apply: boolean): Promise<void> {
 }
 
 function logClass(line: string): string {
-  if (line.startsWith('ERROR:')) {
+  if (line.startsWith('ERROR:') || line.startsWith('ОШИБКА:')) {
     return 'err';
   }
-  if (line.startsWith('WARNING:')) {
+  if (line.startsWith('WARNING:') || line.startsWith('ПРЕДУПРЕЖДЕНИЕ:')) {
     return 'warn';
   }
-  if (line.startsWith('Checks passed:') || line.startsWith('Updated ')) {
+  if (line.startsWith('Checks passed:') || line.startsWith('Updated ') || line.startsWith('Проверки пройдены:') || line.startsWith('Обновлено ')) {
     return 'ok';
   }
-  if (line.startsWith('Usage:') || line.startsWith('       node ')) {
+  if (line.startsWith('Usage:') || line.startsWith('Использование:') || line.startsWith('       node ')) {
     return 'accent';
   }
   if (/^\d+% \(/.test(line) || /^\d[\d.]* (MB|kB|B) downloaded$/.test(line)) {
@@ -227,7 +227,7 @@ function appendLog(line: string, className = logClass(line)): void {
 }
 
 window.updater.onLog((line) => {
-  if (line === 'Read-only mode; rerun with --apply to update') {
+  if (line === 'Read-only mode; rerun with --apply to update' || line === 'Режим только чтения; повторите с --apply для обновления') {
     appendLog(t('noChanges'), 'ok');
     return;
   }

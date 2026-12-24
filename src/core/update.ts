@@ -6,25 +6,26 @@ import { apkInfo, certificateDigests } from './apk.ts';
 import { dataIdentity, sameCertificates, UpdateError, validateInitialState, validateSplitSupport } from './core.ts';
 import { downloadApk, downloadToFile } from './download.ts';
 import { requireTools } from './exec.ts';
+import { t } from './i18n.ts';
 import { paint } from './style.ts';
 
 export async function identify(source: string, destination: string | undefined, userAgent?: string, allowUnauthorized = false): Promise<string> {
   if (existsSync(source) && statSync(source).isFile()) {
     requireTools(['aapt']);
-    console.log(paint('text', `Read package name from ${source}`));
+    console.log(paint('text', t('readPackageName', { path: source })));
     return apkInfo(source).packageName;
   }
   let target: URL;
   try {
     target = new URL(source);
   } catch {
-    throw new UpdateError('Download URL required');
+    throw new UpdateError(t('urlRequired'));
   }
   if (target.protocol !== 'https:') {
-    throw new UpdateError('APK downloads must use HTTPS');
+    throw new UpdateError(t('apkMustBeHttps'));
   }
   if (destination === undefined) {
-    throw new UpdateError('APK destination required');
+    throw new UpdateError(t('apkDestinationRequired'));
   }
   requireTools(['aapt']);
   await downloadToFile(target, destination, userAgent, allowUnauthorized);
@@ -34,22 +35,22 @@ export async function identify(source: string, destination: string | undefined, 
 export async function update(packageName: string | undefined, apk: string | undefined, apply: boolean, registryPath: string, user: number): Promise<void> {
   requireTools(['adb', 'aapt', 'apksigner']);
   if (deviceState() !== 'device') {
-    throw new UpdateError('Connect exactly one authorized Android device');
+    throw new UpdateError(t('connectDevice'));
   }
   if (apk === undefined && packageName === undefined) {
-    throw new UpdateError('Provide PACKAGE or an APK file');
+    throw new UpdateError(t('providePackageOrApk'));
   }
   const apkPath = apk === undefined ? await downloadApk(packageName!, registryPath) : resolve(apk);
   if (!existsSync(apkPath) || !statSync(apkPath).isFile()) {
-    throw new UpdateError(`APK does not exist: ${apkPath}`);
+    throw new UpdateError(t('apkMissing', { path: apkPath }));
   }
 
   const info = apkInfo(apkPath);
   if (packageName !== undefined && info.packageName !== packageName) {
-    throw new UpdateError(`APK package is ${info.packageName}, expected ${packageName}`);
+    throw new UpdateError(t('apkPackageMismatch', { actual: info.packageName, expected: packageName }));
   }
   packageName = info.packageName;
-  console.log(paint('text', `Checking ${packageName}`));
+  console.log(paint('text', t('checking', { packageName })));
   const before = packageState(packageName);
   const parallelUser = validateInitialState(before, packageName, info.versionCode, user);
   validateSplitSupport(before, info.nativeCodes);
@@ -59,15 +60,15 @@ export async function update(packageName: string | undefined, apk: string | unde
     const installedApk = join(directory, 'installed.apk');
     pullApk(`${before.codePath}/base.apk`, installedApk);
     if (!sameCertificates(certificateDigests(installedApk), certificateDigests(apkPath))) {
-      throw new UpdateError('APK signing certificate differs from the installed app');
+      throw new UpdateError(t('certDiffers'));
     }
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 
-  console.log(paint('success', `Checks passed: ${packageName} version ${before.versionCode} -> ${info.versionCode}`));
+  console.log(paint('success', t('checksPassed', { packageName, from: before.versionCode, to: info.versionCode })));
   if (!apply) {
-    console.log(paint('text', 'Read-only mode; rerun with --apply to update'));
+    console.log(paint('text', t('readOnly')));
     return;
   }
 
@@ -87,20 +88,20 @@ export async function update(packageName: string | undefined, apk: string | unde
     const after = packageState(packageName);
     validateInitialState(after, packageName, info.versionCode, parallelUser);
     if (after.splits.length !== 1 || after.splits[0] !== 'base') {
-      throw new UpdateError('Update did not remove the obsolete split APKs');
+      throw new UpdateError(t('splitsRemain'));
     }
     if (after.versionCode !== info.versionCode) {
-      throw new UpdateError(`Installed version is ${after.versionCode}, expected ${info.versionCode}`);
+      throw new UpdateError(t('versionMismatch', { actual: after.versionCode, expected: info.versionCode }));
     }
     if (JSON.stringify(dataIdentity(after, parallelUser)) !== JSON.stringify(dataIdentity(before, parallelUser))) {
-      throw new UpdateError('Parallel Space data directory changed; app data may have been reset');
+      throw new UpdateError(t('dataChanged'));
     }
-    console.log(paint('success', `Updated ${packageName}; main space removed and Parallel Space data preserved`));
+    console.log(paint('success', t('updated', { packageName })));
   } finally {
     if (installAttempted && !mainRemoved) {
       const result = uninstallMainUser(packageName, false);
       if (!result.includes('Success')) {
-        console.error(paint('warning', 'WARNING: remove the temporarily installed main-space app manually'));
+        console.error(paint('warning', t('removeMainManually')));
       }
     }
     if (airplaneChanged) {

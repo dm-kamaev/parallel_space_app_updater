@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import { t } from './i18n.ts';
 
 export const MAIN_USER = 0;
 
@@ -38,7 +39,7 @@ export function resolveTarget(positionals: string[]): { packageName?: string | u
 export function parsePackageDump(text: string, packageName: string): PackageState {
   const match = new RegExp(`^  Package \\[${escapeRegExp(packageName)}\\].*$`, 'm').exec(text);
   if (!match) {
-    throw new UpdateError(`Package is not installed: ${packageName}; add the app via the Parallel Space UI first, then this tool can update it`);
+    throw new UpdateError(t('packageNotInstalled', { packageName }));
   }
   let section = text.slice(match.index);
   const nextPackage = /^ {2}Package \[/m.exec(section.slice(match[0].length));
@@ -50,7 +51,7 @@ export function parsePackageDump(text: string, packageName: string): PackageStat
   const codePath = /^ {4}codePath=(.+)$/m.exec(section);
   const splits = /^ {4}splits=\[([^\]]*)\]/m.exec(section);
   if (!version || !codePath || !splits) {
-    throw new UpdateError(`Cannot parse package details: ${packageName}`);
+    throw new UpdateError(t('cannotParsePackage', { packageName }));
   }
 
   const users: Record<number, UserState> = {};
@@ -87,37 +88,37 @@ export function parseUsersList(text: string): SpaceUser[] {
     users.push({ id: Number(match[1]), name: match[2]!.trim() });
   }
   if (users.length === 0) {
-    throw new UpdateError('Cannot read the device user list');
+    throw new UpdateError(t('cannotReadUsers'));
   }
   return users;
 }
 
 export function validateInitialState(state: PackageState, packageName: string, newVersion: number, expectedUser: number): number {
   if (expectedUser === MAIN_USER) {
-    throw new UpdateError('Main space cannot be the update target');
+    throw new UpdateError(t('mainSpaceTarget'));
   }
   const parallel = state.users[expectedUser];
   if (parallel?.['installed'] !== 'true') {
-    throw new UpdateError(`Target app is not installed in user ${expectedUser}; add the app via the Parallel Space UI first, then this tool can update it`);
+    throw new UpdateError(t('notInstalledInUser', { user: expectedUser }));
   }
   if (state.users[MAIN_USER]?.['installed'] === 'true') {
-    throw new UpdateError(`Refusing to erase existing main-space data for ${packageName}`);
+    throw new UpdateError(t('eraseMainData', { packageName }));
   }
   if (parallel['dataDir'] !== `/data/user/${expectedUser}/${packageName}`) {
-    throw new UpdateError(`Parallel Space data directory is missing or unexpected (user ${expectedUser})`);
+    throw new UpdateError(t('dataDirMissing', { user: expectedUser }));
   }
   if (newVersion < state.versionCode) {
-    throw new UpdateError(`Refusing downgrade from ${state.versionCode} to ${newVersion}`);
+    throw new UpdateError(t('refusingDowngrade', { from: state.versionCode, to: newVersion }));
   }
   return expectedUser;
 }
 
 export function validateSplitSupport(state: PackageState, nativeCodes: string[]): void {
   if (state.splits.some((split) => split !== 'base' && split !== 'config.arm64_v8a')) {
-    throw new UpdateError('Only base and config.arm64_v8a splits are supported');
+    throw new UpdateError(t('splitsSupported'));
   }
   if (state.splits.includes('config.arm64_v8a') && !nativeCodes.includes('arm64-v8a')) {
-    throw new UpdateError('New APK lacks ARM64 libraries required to replace the ABI split');
+    throw new UpdateError(t('lacksArm64'));
   }
 }
 

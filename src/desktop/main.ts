@@ -52,7 +52,7 @@ function writeRegistry(registry: Registry): void {
 }
 
 async function identifyPackage(event: IpcMainInvokeEvent, source: string, destination?: string, userAgent?: string, allowUnauthorized = false): Promise<string> {
-  const args = [coreScript, '--identify', source];
+  const args = [coreScript, '--lang', getLang(), '--identify', source];
   if (destination) {
     args.push(destination);
   }
@@ -233,7 +233,7 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
     if (!name) {
       throw new Error(t('packageNameRequired'));
     }
-    const args = [coreScript, '--registry', ensureRegistry()];
+    const args = [coreScript, '--lang', getLang(), '--registry', ensureRegistry()];
     if (apply) {
       args.push('--apply');
     }
@@ -263,6 +263,7 @@ function createWindow(): void {
     width: 760,
     height: 640,
     backgroundColor: '#f5f5f7',
+    icon: join(root, 'build', 'icon.png'),
     webPreferences: {
       preload: join(here, 'preload.cjs'),
       contextIsolation: true,
@@ -298,7 +299,7 @@ app.on('ready', () => {
   ipcMain.handle('users:list', async () => {
     try {
       const stdout = await new Promise<string>((resolve, reject) => {
-        const child = spawn(process.execPath, [coreScript, '--users'], { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(process.execPath, [coreScript, '--lang', getLang(), '--users'], { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
         let out = '';
         let err = '';
         child.stdout.on('data', (chunk: Buffer) => (out += chunk));
@@ -314,7 +315,7 @@ app.on('ready', () => {
   ipcMain.handle('device-info', async () => {
     try {
       const stdout = await new Promise<string>((resolve, reject) => {
-        const child = spawn(process.execPath, [coreScript, '--device-info'], { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+        const child = spawn(process.execPath, [coreScript, '--lang', getLang(), '--device-info'], { env: childEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
         let out = '';
         let err = '';
         child.stdout.on('data', (chunk: Buffer) => (out += chunk));

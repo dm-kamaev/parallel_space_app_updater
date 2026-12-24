@@ -2,12 +2,13 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import { UpdateError } from './core.ts';
+import { t } from './i18n.ts';
 
 export function requireTools(tools: string[]): void {
   for (const tool of tools) {
     const command = toolCommand(tool, ['--version']);
     if (spawnSync(command.executable, command.args, { stdio: 'ignore' }).error) {
-      throw new UpdateError(`Required tool is missing: ${tool}`);
+      throw new UpdateError(t('toolMissing', { tool }));
     }
   }
 }
@@ -24,7 +25,7 @@ export function toolCommand(executable: string, args: string[]): { executable: s
     .find((candidate) => existsSync(candidate));
   const jar = bat && join(dirname(bat), 'lib', 'apksigner.jar');
   if (!jar || !existsSync(jar)) {
-    throw new UpdateError('Required tool is missing: apksigner');
+    throw new UpdateError(t('toolMissing', { tool: 'apksigner' }));
   }
   const java = process.env['JAVA_HOME'] ? join(process.env['JAVA_HOME'], 'bin', 'java.exe') : 'java';
   return { executable: java, args: ['-jar', jar, ...args] };
@@ -33,7 +34,7 @@ export function toolCommand(executable: string, args: string[]): { executable: s
 export function run(command: string[], check = true): string {
   const [executable, ...rest] = command;
   if (!executable) {
-    throw new UpdateError('Empty command');
+    throw new UpdateError(t('emptyCommand'));
   }
   const tool = toolCommand(executable, rest);
   const result = spawnSync(tool.executable, tool.args, { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -41,7 +42,7 @@ export function run(command: string[], check = true): string {
   const changesPackages = command[0] === 'adb' && (command[1] === 'install' || (command[1] === 'shell' && command[2] === 'pm' && command[3] === 'uninstall'));
   if (check && (result.error || result.status !== 0 || (changesPackages && !output.includes('Success')))) {
     const details = `${output}${result.stderr ?? ''}`.trim();
-    throw new UpdateError(`Command failed: ${command.join(' ')}\n${result.error?.message ?? details}`);
+    throw new UpdateError(t('commandFailed', { command: command.join(' '), details: result.error?.message ?? details }));
   }
   return output;
 }
