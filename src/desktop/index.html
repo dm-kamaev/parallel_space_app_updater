@@ -85,19 +85,10 @@
     <div class="row">
       <label for="edit-name" data-i18n="appId">App ID</label>
       <input id="edit-name" readonly data-i18n-ph="autoFromApk" placeholder="auto from APK on Save">
-      <label for="edit-source" data-i18n="source">Source</label>
-      <select id="edit-source">
-        <option value="url" data-i18n="downloadUrl">Download URL</option>
-        <option value="apk" data-i18n="downloadedApk">Downloaded APK</option>
-      </select>
     </div>
-    <div class="row" id="edit-url-row">
-      <label for="edit-url" data-i18n="downloadUrl">Download URL</label>
-      <input id="edit-url" placeholder="https://example.com/app.apk">
-    </div>
-    <div class="row" id="edit-apk-row" hidden>
-      <label for="edit-apk" data-i18n="apkFile">APK file</label>
-      <input id="edit-apk" placeholder="apks/app.apk">
+    <div class="row">
+      <label for="edit-source" data-i18n="source">Download URL or APK file</label>
+      <input id="edit-source" placeholder="https://example.com/app.apk or /path/to/app.apk">
       <button id="edit-browse" class="secondary" data-i18n="browse">Browse…</button>
     </div>
     <div class="row" id="edit-ua-row">

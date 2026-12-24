@@ -10,13 +10,9 @@ const status = document.getElementById('status')!;
 const logView = document.getElementById('log')!;
 
 const editName = document.getElementById('edit-name') as HTMLInputElement;
-const editSource = document.getElementById('edit-source') as HTMLSelectElement;
-const editUrlRow = document.getElementById('edit-url-row')!;
-const editApkRow = document.getElementById('edit-apk-row')!;
+const editSource = document.getElementById('edit-source') as HTMLInputElement;
 const editUaRow = document.getElementById('edit-ua-row')!;
 const editTlsRow = document.getElementById('edit-tls-row')!;
-const editUrl = document.getElementById('edit-url') as HTMLInputElement;
-const editApk = document.getElementById('edit-apk') as HTMLInputElement;
 const editBrowse = document.getElementById('edit-browse') as HTMLButtonElement;
 const editUa = document.getElementById('edit-ua') as HTMLInputElement;
 const editTls = document.getElementById('edit-tls') as HTMLInputElement;
@@ -49,22 +45,31 @@ function setEnabled(enabled: boolean): void {
   }
 }
 
+function sourceIsUrl(): boolean {
+  const value = editSource.value.trim();
+  if (!value) {
+    return true;
+  }
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 function applySource(): void {
-  const urlMode = editSource.value === 'url';
-  editUrlRow.hidden = !urlMode;
+  const urlMode = sourceIsUrl();
   editUaRow.hidden = !urlMode;
   editTlsRow.hidden = !urlMode;
-  editApkRow.hidden = urlMode;
 }
 
 function syncUi(): void {
   const entry = newMode() ? undefined : packages[select.value];
   editName.value = entry ? select.value : '';
-  editUrl.value = entry?.url ?? '';
-  editApk.value = entry?.apk ?? '';
+  editSource.value = entry ? (entry.url ?? entry.apk ?? '') : '';
   editUa.value = entry?.userAgent ?? '';
   editTls.checked = entry?.allowUnauthorized === true;
-  editSource.value = entry ? (entry.url ? 'url' : 'apk') : 'url';
   applySource();
   if (newMode()) {
     editor.open = true;
@@ -238,7 +243,7 @@ select.addEventListener('change', () => {
   syncUi();
 });
 spaceSelect.addEventListener('change', syncUi);
-editSource.addEventListener('change', applySource);
+editSource.addEventListener('input', applySource);
 langSelect.addEventListener('change', () => switchLang(langSelect.value as Lang));
 
 newPackageButton.addEventListener('click', () => {
@@ -250,18 +255,19 @@ newPackageButton.addEventListener('click', () => {
 editBrowse.addEventListener('click', async () => {
   const path = await window.updater.pickApk();
   if (path) {
-    editApk.value = path;
+    editSource.value = path;
+    applySource();
   }
 });
 
 editSave.addEventListener('click', async () => {
   const name = editName.value.trim();
-  const urlMode = editSource.value === 'url';
-  const field = urlMode ? editUrl.value.trim() : editApk.value.trim();
+  const field = editSource.value.trim();
   if (!field) {
-    status.textContent = urlMode ? t('urlRequired') : t('apkRequired');
+    status.textContent = t('sourceRequired');
     return;
   }
+  const urlMode = sourceIsUrl();
   status.textContent = name ? t('saving') : urlMode ? t('downloadingId') : t('readingId');
   if (!name) {
     logView.textContent = '';
