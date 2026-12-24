@@ -11,6 +11,7 @@ import { paint } from './style.ts';
 export async function identify(source: string, destination: string | undefined, userAgent?: string, allowUnauthorized = false): Promise<string> {
   if (existsSync(source) && statSync(source).isFile()) {
     requireTools(['aapt']);
+    console.log(paint('text', `Read package name from ${source}`));
     return apkInfo(source).packageName;
   }
   let target: URL;
@@ -48,6 +49,7 @@ export async function update(packageName: string | undefined, apk: string | unde
     throw new UpdateError(`APK package is ${info.packageName}, expected ${packageName}`);
   }
   packageName = info.packageName;
+  console.log(paint('text', `Checking ${packageName}`));
   const before = packageState(packageName);
   const parallelUser = validateInitialState(before, packageName, info.versionCode, user);
   validateSplitSupport(before, info.nativeCodes);

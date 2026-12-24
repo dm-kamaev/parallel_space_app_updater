@@ -219,7 +219,7 @@ function childEnv(): NodeJS.ProcessEnv {
 
 function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
   if (running) {
-    return;
+    throw new Error(t('updateRunning'));
   }
   running = true;
   const send = (line: unknown) => event.sender.send('log', String(line));

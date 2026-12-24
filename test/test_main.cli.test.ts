@@ -274,7 +274,9 @@ echo "package: name='example.app' versionCode='1'"
   const env = { ...process.env, NODE_V8_COVERAGE: scratch, PATH: `${bin}:${process.env['PATH'] ?? ''}` };
   const identified = spawnSync(process.execPath, [cli, '--identify', apk], { encoding: 'utf8', env });
   assert.equal(identified.status, 0, identified.stderr);
+  assert.match(identified.stdout, /Read package name from/);
   assert.match(identified.stdout, /"packageName":"example\.app"/);
+  assert.match(identified.stdout.trim().split('\n').at(-1) ?? '', /^{"packageName"/);
   assert.ok(!identified.stdout.includes('\x1b'));
   const missingWithoutDestination = spawnSync(process.execPath, [cli, '--identify', join(scratch, 'missing.apk')], { encoding: 'utf8', env });
   assert.notEqual(missingWithoutDestination.status, 0);
