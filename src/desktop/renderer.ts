@@ -227,6 +227,10 @@ function appendLog(line: string, className = logClass(line)): void {
 }
 
 window.updater.onLog((line) => {
+  if (line === 'Read-only mode; rerun with --apply to update') {
+    appendLog(t('noChanges'), 'ok');
+    return;
+  }
   appendLog(line);
 });
 
