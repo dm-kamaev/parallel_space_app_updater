@@ -91,7 +91,7 @@ test('allows ABI split replacement only when the new APK contains ARM64 librarie
 test('rejects a registry with an unsupported schema version', (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-registry-test-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  const registryPath = join(directory, 'app_links.json');
+  const registryPath = join(directory, 'registry.json');
   writeFileSync(registryPath, JSON.stringify({ version: 2, packages: {} }));
   assert.throws(() => loadRegistry(registryPath), UpdateError);
   writeFileSync(registryPath, JSON.stringify({ packages: {} }));
@@ -121,7 +121,7 @@ function serveHttps(context: TestContext, handler: (request: IncomingMessage, re
 
 test('downloads a registered APK into its configured directory', async (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
-  const registryPath = join(directory, 'app_links.json');
+  const registryPath = join(directory, 'registry.json');
   const base = await serveHttps(context, (_request, response) => {
     response.end(Buffer.from([1, 2, 3]));
   });
@@ -135,7 +135,7 @@ test('downloads a registered APK into its configured directory', async (context)
 test('sends the default user agent and honors registry overrides', async (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  const registryPath = join(directory, 'app_links.json');
+  const registryPath = join(directory, 'registry.json');
   const seen: Array<string | undefined> = [];
   const base = await serveHttps(context, (request, response) => {
     seen.push(request.headers['user-agent']);
@@ -153,7 +153,7 @@ test('sends the default user agent and honors registry overrides', async (contex
 test('rejects a registry without a packages object', (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-registry-test-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  const registryPath = join(directory, 'app_links.json');
+  const registryPath = join(directory, 'registry.json');
   writeFileSync(registryPath, JSON.stringify({ version: 1 }));
   assert.throws(() => loadRegistry(registryPath), UpdateError);
 });
@@ -165,7 +165,7 @@ function writeRegistry(registryPath: string, packages: Record<string, unknown>):
 test('rejects downloading a package with no registered link', async (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  const registryPath = join(directory, 'app_links.json');
+  const registryPath = join(directory, 'registry.json');
   writeRegistry(registryPath, {});
   await assert.rejects(downloadApk(PACKAGE_NAME, registryPath), UpdateError);
 });
@@ -173,7 +173,7 @@ test('rejects downloading a package with no registered link', async (context) =>
 test('uses the registered APK file when the entry has no download link', async (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  const registryPath = join(directory, 'app_links.json');
+  const registryPath = join(directory, 'registry.json');
   mkdirSync(join(directory, 'apks'), { recursive: true });
   writeFileSync(join(directory, 'apks', 'local.apk'), 'payload');
   writeRegistry(registryPath, { [PACKAGE_NAME]: { apk: 'apks/local.apk' } });
@@ -183,7 +183,7 @@ test('uses the registered APK file when the entry has no download link', async (
 test('rejects non-HTTPS download links', async (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  const registryPath = join(directory, 'app_links.json');
+  const registryPath = join(directory, 'registry.json');
   writeRegistry(registryPath, { [PACKAGE_NAME]: { url: 'http://example.test/app.apk', apk: 'apks/app.apk' } });
   await assert.rejects(downloadApk(PACKAGE_NAME, registryPath), UpdateError);
 });
@@ -191,7 +191,7 @@ test('rejects non-HTTPS download links', async (context) => {
 test('rejects a download that fails with an HTTP error', async (context) => {
   const directory = mkdtempSync(join(tmpdir(), 'parallel-download-test-'));
   context.after(() => rmSync(directory, { recursive: true, force: true }));
-  const registryPath = join(directory, 'app_links.json');
+  const registryPath = join(directory, 'registry.json');
   const base = await serveHttps(context, (_request, response) => {
     response.statusCode = 404;
     response.end('not found');
@@ -238,7 +238,7 @@ test('stores picked APK paths relative to the registry directory', () => {
 });
 
 test('identify rejects URLs that are missing or not HTTPS', (context) => {
-  const cli = fileURLToPath(new URL('../src/cli/update_parallel.ts', import.meta.url));
+  const cli = fileURLToPath(new URL('../src/cli/main.ts', import.meta.url));
   // the runner exports NODE_V8_COVERAGE into inherited envs; point the CLI child at a scratch dir
   // so its coverage is not merged into this test run's report
   const scratch = mkdtempSync(join(tmpdir(), 'parallel-child-coverage-'));
@@ -256,7 +256,7 @@ test('identify rejects URLs that are missing or not HTTPS', (context) => {
 });
 
 test('identify reads the package name from a local APK without a destination', (context) => {
-  const cli = fileURLToPath(new URL('../src/cli/update_parallel.ts', import.meta.url));
+  const cli = fileURLToPath(new URL('../src/cli/main.ts', import.meta.url));
   const scratch = mkdtempSync(join(tmpdir(), 'parallel-child-coverage-'));
   context.after(() => rmSync(scratch, { recursive: true, force: true }));
   const bin = mkdtempSync(join(tmpdir(), 'parallel-stub-aapt-'));

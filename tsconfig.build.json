@@ -13,5 +13,5 @@
     "rewriteRelativeImportExtensions": true,
     "skipLibCheck": true
   },
-  "include": ["src/cli/update_parallel.ts"]
+  "include": ["src/cli/main.ts"]
 }

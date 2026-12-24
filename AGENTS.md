@@ -31,26 +31,26 @@ All `package.json` scripts (`npm test`, `npm run typecheck`, `npm run app`, `npm
 Read-only preflight with automatic download:
 
 ```bash
-./src/cli/update_parallel.ts --user N PACKAGE
+./src/cli/main.ts --user N PACKAGE
 ```
 
 Read-only preflight with an existing APK:
 
 ```bash
-./src/cli/update_parallel.ts --user N PACKAGE path/to/app.apk
+./src/cli/main.ts --user N PACKAGE path/to/app.apk
 ```
 
 Read-only preflight with only an APK (PACKAGE is read from the APK via `aapt`):
 
 ```bash
-./src/cli/update_parallel.ts --user N path/to/app.apk
+./src/cli/main.ts --user N path/to/app.apk
 ```
 
 Apply an update:
 
 ```bash
-./src/cli/update_parallel.ts --user N PACKAGE --apply
-./src/cli/update_parallel.ts --user N PACKAGE path/to/app.apk --apply
+./src/cli/main.ts --user N PACKAGE --apply
+./src/cli/main.ts --user N PACKAGE path/to/app.apk --apply
 ```
 
 `--registry PATH` reads the download registry from another file (used by the desktop app so downloads land in a writable directory).
@@ -78,9 +78,9 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 
 ## Desktop app
 
-`src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/cli/update_parallel.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core and the desktop shell are compiled by `make build` (`tsc -p tsconfig.build.json` and `tsc -p tsconfig.desktop.json`).
+`src/desktop/` is a thin Electron shell around the same CLI: it spawns the compiled core (`dist/cli/main.js` via `ELECTRON_RUN_AS_NODE`) and streams its output into a log pane. The core and the desktop shell are compiled by `make build` (`tsc -p tsconfig.build.json` and `tsc -p tsconfig.desktop.json`).
 
-- The GUI copies `app_links.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
+- The GUI copies `registry.json` into the Electron user-data directory on first run and passes `--registry` pointing at it; downloaded APKs then land in `<user-data>/apks/`.
 - The `RU | EN` language select (top right) switches the interface language — labels, statuses, `confirm()` dialogs and main-process errors, all keyed in `src/desktop/i18n.ts` (`data-i18n`/`data-i18n-ph`/`data-i18n-title` attributes in `index.html`). The choice persists in `<userData>/settings.json` and defaults to `app.getLocale()`; the log pane keeps the core CLI's English output because `logClass` and the CDP checks match its English prefixes.
 - The `Space` select is filled from the core's `--users` (retried every 5 s until the device answers); Check/Update stay disabled until a space is picked, and the pick passes `--user N` to the run. A device with no secondary space shows `No secondary space found on device`.
 - The registry editor (`Edit packages`) takes an App ID — that is the registry key. It is read-only while an existing entry is shown (the key cannot be renamed, only removed and recreated with the `＋` button).
@@ -98,10 +98,10 @@ GUI changes must be verified this way (build first: `make build`); `make typeche
 
 ## Project files
 
-- `src/cli/update_parallel.ts`: CLI entry (argument parsing and default registry path).
+- `src/cli/main.ts`: CLI entry (argument parsing and default registry path).
 - `src/core/`: layered core — `core.ts` (pure parsing/validation), `exec.ts` (process runner), `adb.ts` and `apk.ts` (device/APK adapters), `download.ts` (registry and HTTPS downloads), `update.ts` (orchestration).
-- `test/test_update_parallel.test.ts`: Node built-in test suite.
-- `app_links.json`: package-to-APK download registry.
+- `test/test_main.cli.test.ts`: Node built-in test suite.
+- `registry.json`: package-to-APK download registry; git-ignored, keep a local copy (the GUI's first-run seed and `electron-builder.yml` need it).
 - `apks/`: downloaded APK storage; APK files are git-ignored.
 - `Makefile`: all build, test, run, and package commands.
 - `src/desktop/`: Electron app (`main.ts`, `preload.cts`, `index.html`, `renderer.ts`), TypeScript compiled in place to `main.js`/`preload.cjs`/`renderer.js` by `make build`, no bundler; the emitted files are git-ignored.

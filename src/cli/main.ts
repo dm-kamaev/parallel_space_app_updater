@@ -8,17 +8,17 @@ import { resolveTarget } from '../core/core.ts';
 import { paint } from '../core/style.ts';
 import { identify, update } from '../core/update.ts';
 
-const APP_LINKS = fileURLToPath(new URL('../../app_links.json', import.meta.url));
+const REGISTRY = fileURLToPath(new URL('../../registry.json', import.meta.url));
 
 function usage(): void {
   const say = (line: string) => console.log(paint('accent', line));
-  say('Usage: node src/cli/update_parallel.ts [--apply] [--registry PATH] --user N PACKAGE [APK]');
-  say('       node src/cli/update_parallel.ts [--apply] [--registry PATH] --user N APK');
-  say('       node src/cli/update_parallel.ts --identify URL DEST [--user-agent UA] [--insecure]');
-  say('       node src/cli/update_parallel.ts --identify APK');
-  say('       node src/cli/update_parallel.ts --device-info');
-  say('       node src/cli/update_parallel.ts --users');
-  say('Without APK, downloads PACKAGE from the registry (app_links.json by default)');
+  say('Usage: node src/cli/main.ts [--apply] [--registry PATH] --user N PACKAGE [APK]');
+  say('       node src/cli/main.ts [--apply] [--registry PATH] --user N APK');
+  say('       node src/cli/main.ts --identify URL DEST [--user-agent UA] [--insecure]');
+  say('       node src/cli/main.ts --identify APK');
+  say('       node src/cli/main.ts --device-info');
+  say('       node src/cli/main.ts --users');
+  say('Without APK, downloads PACKAGE from the registry (registry.json by default)');
   say('With only an APK, PACKAGE is read from the APK');
   say('--identify prints {"packageName": …} as the last stdout line; with a URL it downloads to DEST, with a local APK it reads the file as-is');
   say('--insecure skips TLS verification: some CDN certs are issued by Минцифры, whose roots are not in the global trust store; APK signature is still verified');
@@ -103,7 +103,7 @@ async function main(): Promise<number> {
     if (!Number.isInteger(user) || user < 0) {
       throw new Error(`Invalid user id: ${parsed.values.user}`);
     }
-    await update(target.packageName, target.apk, parsed.values.apply, parsed.values.registry ? resolve(parsed.values.registry) : APP_LINKS, user);
+    await update(target.packageName, target.apk, parsed.values.apply, parsed.values.registry ? resolve(parsed.values.registry) : REGISTRY, user);
     return 0;
   } catch (error) {
     console.error(paint('error', `ERROR: ${error instanceof Error ? error.message : String(error)}`));

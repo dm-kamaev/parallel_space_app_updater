@@ -9,14 +9,14 @@ import { apkLocalPath, apkStoragePath } from './storage.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..', '..');
-const coreScript = join(root, 'dist', 'cli', 'update_parallel.js');
-const bundledRegistry = join(root, 'app_links.json');
+const coreScript = join(root, 'dist', 'cli', 'main.js');
+const bundledRegistry = join(root, 'registry.json');
 
 let mainWindow: BrowserWindow | null = null;
 let running = false;
 
 function registryPath(): string {
-  return join(app.getPath('userData'), 'app_links.json');
+  return join(app.getPath('userData'), 'registry.json');
 }
 
 function readLang(): Lang {

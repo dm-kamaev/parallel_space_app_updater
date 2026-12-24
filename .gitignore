@@ -8,3 +8,4 @@ release/
 
 src/desktop/*.js
 src/desktop/*.cjs
+registry.json

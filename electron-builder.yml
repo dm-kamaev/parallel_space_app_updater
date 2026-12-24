@@ -5,7 +5,7 @@ directories:
 files:
   - src/desktop/**/*
   - dist/**/*
-  - app_links.json
+  - registry.json
 asar: false
 linux:
   target: [AppImage]
