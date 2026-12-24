@@ -5,6 +5,9 @@
   "private": true,
   "type": "module",
   "main": "src/desktop/main.js",
+  "bin": {
+    "parallel_space_app_updater": "./src/cli/main.ts"
+  },
   "engines": {
     "node": ">=24"
   },

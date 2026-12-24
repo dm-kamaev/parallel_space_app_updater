@@ -30,6 +30,8 @@ make ci      # typecheck + lint + test
 
 ## Использование CLI
 
+`make install` создаёт команду `parallel_space_app_updater` в `~/.local/bin` (должен быть в `PATH`) — она работает как `./src/cli/main.ts` из примеров ниже.
+
 Предпросмотр (ничего не меняет) со скачиванием из реестра:
 
 ```bash

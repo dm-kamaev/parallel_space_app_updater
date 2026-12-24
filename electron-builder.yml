@@ -1,10 +1,12 @@
 appId: dev.parallel-space-updater
 productName: Parallel Space App Updater
+icon: build/icon.png
 directories:
   output: release
 files:
   - src/desktop/**/*
   - dist/**/*
+  - build/icon.png
   - registry.json
 asar: false
 linux:

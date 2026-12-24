@@ -28,6 +28,8 @@ make dist-win    # run on Windows
 
 All `package.json` scripts (`npm test`, `npm run typecheck`, `npm run app`, `npm run dist`, …) are thin wrappers over these `make` targets.
 
+`make install` symlinks `parallel_space_app_updater` into `~/.local/bin` (must be on `PATH`); it behaves exactly like `./src/cli/main.ts` in the examples below.
+
 Read-only preflight with automatic download:
 
 ```bash

@@ -1,6 +1,10 @@
-.PHONY: ci typecheck lint test app dist dist-linux dist-mac dist-win
+.PHONY: ci typecheck lint test app build dist dist-linux dist-mac dist-win install
 
 ci: typecheck lint test
+
+# exposes `parallel_space_app_updater` on PATH (npm link would need root: global prefix is /usr/local)
+install:
+	ln -sf $(CURDIR)/src/cli/main.ts $(HOME)/.local/bin/parallel_space_app_updater
 
 typecheck:
 	npx tsc --noEmit
