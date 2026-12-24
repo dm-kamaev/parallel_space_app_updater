@@ -1,5 +1,5 @@
 appId: dev.parallel-space-updater
-productName: Parallel Space Updater
+productName: Parallel Space App Updater
 directories:
   output: release
 files:

@@ -1,4 +1,4 @@
-# Parallel Space updater
+# Parallel Space App Updater
 
 Updates apps installed only in a secondary (parallel) space (Honor Parallel Space uses `user 100`; the space is always chosen explicitly with `--user N`) by temporarily installing the update for `user 0`, then removing the main-space installation while preserving profile data.
 
