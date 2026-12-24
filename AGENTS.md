@@ -72,7 +72,7 @@ npx electron . --no-sandbox --remote-debugging-port=9222 &
 curl -s http://127.0.0.1:9222/json/list   # take the page's webSocketDebuggerUrl
 ```
 
-Send `Runtime.evaluate` over that WebSocket (Node 24 has a global `WebSocket`) to read DOM state, click buttons, and read `#log`/`#status` after a run. Example assertions: `#package-name` does not exist, the Package select offers one option per registry entry (no `＋ New package…` entry) and the `＋` button next to it opens the editor with an empty App ID, `#space` offers one option per secondary user from `--users` (no `Auto`) with Check/Update disabled until a space is picked, and a preflight against a real package logs `Checks passed: <id>`. Screenshots for visual checks: `gst-launch-1.0 ximagesrc xid=$(printf 0x%x $W) num-buffers=1 ! videoconvert ! pngenc ! filesink location=shot.png` (window id from `xdotool search --name`).
+Send `Runtime.evaluate` over that WebSocket (Node 24 has a global `WebSocket`) to read DOM state, click buttons, and read `#log`/`#status` after a run. Example assertions: `#package-name` does not exist, the Package select offers one option per registry entry (no `＋ New package…` entry) and the `＋` button next to it opens the editor with an empty App ID, `#space` offers one option per secondary user from `--users` (no `Auto`) with Check/Update disabled until a space is picked, and a preflight against a real package logs `Checks passed: <id> version <n> -> <n>`. Screenshots for visual checks: `gst-launch-1.0 ximagesrc xid=$(printf 0x%x $W) num-buffers=1 ! videoconvert ! pngenc ! filesink location=shot.png` (window id from `xdotool search --name`).
 
 GUI changes must be verified this way (build first: `make build`); `make typecheck` does not cover runtime DOM wiring.
 

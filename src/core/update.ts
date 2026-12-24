@@ -63,7 +63,7 @@ export async function update(packageName: string | undefined, apk: string | unde
     rmSync(directory, { recursive: true, force: true });
   }
 
-  console.log(paint('success', `Checks passed: ${packageName} ${before.versionCode} -> ${info.versionCode}`));
+  console.log(paint('success', `Checks passed: ${packageName} version ${before.versionCode} -> ${info.versionCode}`));
   if (!apply) {
     console.log(paint('text', 'Read-only mode; rerun with --apply to update'));
     return;
