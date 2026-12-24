@@ -307,7 +307,9 @@ app.on('ready', () => {
         child.on('error', reject);
         child.on('close', (code) => (code === 0 ? resolve(out) : reject(new Error(err.trim() || t('usersExited', { code })))));
       });
-      return JSON.parse(stdout) as SpaceUser[];
+      // --users exits 0 with {"error": …} when adb fails; only a real list is a list
+      const parsed: unknown = JSON.parse(stdout);
+      return Array.isArray(parsed) ? parsed : [];
     } catch {
       return [];
     }

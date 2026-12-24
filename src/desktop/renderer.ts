@@ -27,6 +27,7 @@ let lastApply = false;
 let packages: Record<string, PackageEntry> = {};
 let usersLoaded = false;
 let creatingNew = false;
+let noSpaceShown = false;
 
 function newMode(): boolean {
   return creatingNew;
@@ -128,23 +129,23 @@ async function refreshUsers(): Promise<void> {
     return;
   }
   const users = await window.updater.listUsers();
-  if (users.length === 0) {
+  const spaces = users.filter((user) => user.id !== 0);
+  if (spaces.length === 0) {
+    if (users.length > 0 && !noSpaceShown) {
+      noSpaceShown = true;
+      status.textContent = t('noSecondarySpace');
+    }
     return;
   }
-  usersLoaded = true;
-  spaceSelect.textContent = '';
-  for (const user of users) {
-    if (user.id === 0) {
-      continue;
-    }
+  for (const user of spaces) {
     const option = document.createElement('option');
     option.value = String(user.id);
     option.textContent = `${user.id} · ${user.name}`;
     spaceSelect.append(option);
   }
-  if (spaceSelect.options.length === 0) {
-    status.textContent = t('noSecondarySpace');
-  }
+  // keep the "Select space…" placeholder selected so nothing auto-picks a space
+  spaceSelect.value = '';
+  usersLoaded = true;
   syncUi();
 }
 
@@ -254,6 +255,12 @@ newPackageButton.addEventListener('click', () => {
   creatingNew = true;
   select.value = '';
   syncUi();
+});
+
+editor.addEventListener('toggle', () => {
+  if (!editor.open && creatingNew) {
+    refreshPackages();
+  }
 });
 
 editBrowse.addEventListener('click', async () => {
