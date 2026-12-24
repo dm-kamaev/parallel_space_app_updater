@@ -30,35 +30,35 @@ make ci      # typecheck + lint + test
 
 ## Использование CLI
 
-`make install` создаёт команду `parallel_space_app_updater` в `~/.local/bin` (должен быть в `PATH`) — она работает как `./src/cli/main.ts` из примеров ниже.
+`make install` создаёт команду `parallel_space_app_updater` в `~/.local/bin` (должен быть в `PATH`) — она используется во всех примерах ниже; точка входа — `./src/cli/main.ts`.
 
 Предпросмотр (ничего не меняет) со скачиванием из реестра:
 
 ```bash
-./src/cli/main.ts --user N PACKAGE
+parallel_space_app_updater --user N PACKAGE
 ```
 
 Предпросмотр с готовым APK:
 
 ```bash
-./src/cli/main.ts --user N PACKAGE path/to/app.apk
-./src/cli/main.ts --user N path/to/app.apk   # имя пакета читается из APK через aapt
+parallel_space_app_updater --user N PACKAGE path/to/app.apk
+parallel_space_app_updater --user N path/to/app.apk   # имя пакета читается из APK через aapt
 ```
 
 Применение обновления:
 
 ```bash
-./src/cli/main.ts --user N PACKAGE --apply
-./src/cli/main.ts --user N PACKAGE path/to/app.apk --apply
+parallel_space_app_updater --user N PACKAGE --apply
+parallel_space_app_updater --user N PACKAGE path/to/app.apk --apply
 ```
 
 Прочие режимы:
 
 ```bash
-./src/cli/main.ts --device-info              # состояние, серийный номер, модель, версия Android (JSON)
-./src/cli/main.ts --users                    # список пользователей устройства (JSON)
-./src/cli/main.ts --identify URL DEST        # скачать и вывести {"packageName": …}
-./src/cli/main.ts --identify path/to/app.apk # имя пакета из уже скачанного файла
+parallel_space_app_updater --device-info              # состояние, серийный номер, модель, версия Android (JSON)
+parallel_space_app_updater --users                    # список пользователей устройства (JSON)
+parallel_space_app_updater --identify URL DEST        # скачать и вывести {"packageName": …}
+parallel_space_app_updater --identify path/to/app.apk # имя пакета из уже скачанного файла
 ```
 
 Флаги:
