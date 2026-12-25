@@ -1,0 +1,13 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Parallel Space App Updater",
+  "description": "Updates apps installed only in a secondary (parallel) space on Android (Honor Parallel Space and similar) by temporarily installing the update for user 0, then removing the main-space installation while preserving profile data. Node/TypeScript CLI plus an Electron desktop shell.",
+  "folders": [],
+  "excludeFolders": ["dist", "release", "apks", "node_modules"],
+  "rules": [
+    "Default mode is read-only; only --apply may modify the device",
+    "Never downgrade or erase an existing main-space installation",
+    "Target app must be installed in the secondary space and not in user 0",
+    "Run npm test and npm run typecheck after changes"
+  ]
+}
