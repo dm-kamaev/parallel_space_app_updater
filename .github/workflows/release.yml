@@ -1,0 +1,60 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: dist-linux
+            pattern: release/*.AppImage
+          - os: macos-latest
+            target: dist-mac
+            pattern: release/*.dmg
+          - os: windows-latest
+            target: dist-win
+            pattern: release/*.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # registry.json is git-ignored but required in the package (first-run seed)
+      - name: Seed registry
+        shell: bash
+        run: echo '{"version":1,"packages":{}}' > registry.json
+      # Windows runners ship without make
+      - name: Install make
+        if: runner.os == 'Windows'
+        run: choco install make -y
+      - run: make ${{ matrix.target }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: ${{ matrix.pattern }}
+          if-no-files-found: error
+
+  release:
+    # a button run has no tag: build + artifacts only
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release/*

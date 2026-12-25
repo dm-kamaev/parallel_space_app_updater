@@ -26,6 +26,8 @@ make dist-mac    # run on macOS
 make dist-win    # run on Windows
 ```
 
+Pushing a tag `v*` runs `.github/workflows/release.yml`, which builds all three installers on native runners and attaches them to a GitHub Release (it seeds an empty `registry.json`, since the real one is git-ignored); the workflow can also be started from the Actions button, which builds artifacts without publishing.
+
 All `package.json` scripts (`npm test`, `npm run typecheck`, `npm run app`, `npm run dist`, …) are thin wrappers over these `make` targets.
 
 `make install` symlinks `parallel_space_app_updater` into `~/.local/bin` (must be on `PATH`); it behaves exactly like `./src/cli/main.ts` in the examples below.
