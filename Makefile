@@ -39,4 +39,3 @@ dist-mac: build
 dist-win: build
 	npx electron-builder --win
 
-all-release: dist-linux dist-mac dist-win
