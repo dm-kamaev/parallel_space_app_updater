@@ -4,8 +4,9 @@ import { MAIN_USER, parseDeviceProps, parsePackageDump, parseUsersList, UpdateEr
 import { requireTools, run } from './exec.ts';
 import { t } from './i18n.ts';
 
+// adb exits non-zero with no or multiple devices; any answer but "device" means "connect one device"
 export function deviceState(): string {
-  return run(['adb', 'get-state']).trim();
+  return run(['adb', 'get-state'], false).trim();
 }
 
 export function deviceInfo(): DeviceInfo {

@@ -78,8 +78,8 @@ export async function update(packageName: string | undefined, apk: string | unde
   let mainRemoved = false;
   try {
     if (originalAirplane === '0') {
-      airplaneChanged = true;
       await setAirplaneMode(true);
+      airplaneChanged = true;
     }
     installAttempted = true;
     installApk(apkPath);
@@ -105,7 +105,11 @@ export async function update(packageName: string | undefined, apk: string | unde
       }
     }
     if (airplaneChanged) {
-      await setAirplaneMode(false);
+      try {
+        await setAirplaneMode(false);
+      } catch (error) {
+        console.error(paint('warning', t('airplaneRestoreFailed', { message: error instanceof Error ? error.message : String(error) })));
+      }
     }
   }
 }

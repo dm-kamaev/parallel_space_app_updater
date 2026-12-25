@@ -1,3 +1,5 @@
+import { createTranslator } from '../core/i18n.ts';
+
 export const en = {
   phone: 'Phone',
   looking: 'Looking…',
@@ -44,6 +46,7 @@ export const en = {
   updateRunning: 'An update is running',
   appIdRequired: 'App ID required',
   apkMissing: 'APK does not exist: ${path}',
+  apkPackageMismatch: 'APK package is ${actual}, expected ${expected}',
   urlMustBeHttps: 'Download URL must use HTTPS',
   unknownPackage: 'Unknown package: ${name}',
   packageNameRequired: 'Package name required',
@@ -101,6 +104,7 @@ export const ru: Record<keyof typeof en, string> = {
   updateRunning: 'Обновление уже выполняется',
   appIdRequired: 'Укажите App ID',
   apkMissing: 'APK не существует: ${path}',
+  apkPackageMismatch: 'В APK пакет ${actual}, ожидался ${expected}',
   urlMustBeHttps: 'URL загрузки должен быть HTTPS',
   unknownPackage: 'Неизвестный пакет: ${name}',
   packageNameRequired: 'Укажите имя пакета',
@@ -114,24 +118,8 @@ export const ru: Record<keyof typeof en, string> = {
 
 export type MessageKey = keyof typeof en;
 
-let current: Lang = 'en';
-
-export function setLang(lang: Lang): void {
-  current = lang;
-}
-
-export function getLang(): Lang {
-  return current;
-}
+export const { setLang, getLang, t } = createTranslator(en, ru);
 
 export function detectLang(locale: string): Lang {
   return locale.toLowerCase().startsWith('ru') ? 'ru' : 'en';
-}
-
-export function t(key: MessageKey, params?: Record<string, string | number | null>): string {
-  const text = (current === 'ru' ? ru : en)[key];
-  if (!params) {
-    return text;
-  }
-  return text.replace(/\$\{(\w+)\}/g, (slot, name) => String(params[name as keyof typeof params] ?? slot));
 }

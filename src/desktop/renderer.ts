@@ -26,6 +26,7 @@ let running = false;
 let lastApply = false;
 let packages: Record<string, PackageEntry> = {};
 let usersLoaded = false;
+let deviceLoaded = false;
 let creatingNew = false;
 let noSpaceShown = false;
 
@@ -150,9 +151,13 @@ async function refreshUsers(): Promise<void> {
 }
 
 async function refreshDevice(): Promise<void> {
+  if (deviceLoaded) {
+    return;
+  }
   try {
     const info = await window.updater.deviceInfo();
     if (info.state === 'device') {
+      deviceLoaded = true;
       deviceView.classList.remove('missing');
       const line = document.createElement('strong');
       line.textContent = `${info.manufacturer} ${info.model} · Android ${info.android}`;
@@ -213,7 +218,7 @@ function logClass(line: string): string {
   if (line.startsWith('Usage:') || line.startsWith('Использование:') || line.startsWith('       node ')) {
     return 'accent';
   }
-  if (/^\d+% \(/.test(line) || /^\d[\d.]* (MB|kB|B) downloaded$/.test(line)) {
+  if (/^\d+% \(/.test(line) || /^\d[\d.]* (MB|kB|B) downloaded$/.test(line) || line.startsWith('загружено ')) {
     return 'dim';
   }
   return '';

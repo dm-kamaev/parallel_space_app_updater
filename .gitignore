@@ -6,6 +6,7 @@ apks/*.apk
 dist/
 release/
 
-src/desktop/*.js
-src/desktop/*.cjs
+# emitted in place by `make build`: src/desktop/*.js and src/core/i18n.js (imported by the desktop build)
+src/**/*.js
+src/**/*.cjs
 registry.json

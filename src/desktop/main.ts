@@ -1,6 +1,6 @@
 import { app, BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, delimiter, dirname, isAbsolute, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -31,8 +31,19 @@ function readLang(): Lang {
   return detectLang(app.getLocale());
 }
 
+// a crash mid-write would truncate the file, so write beside it and rename over
+function writeJson(path: string, value: unknown): void {
+  const temporary = `${path}.${process.pid}.tmp`;
+  try {
+    writeFileSync(temporary, JSON.stringify(value, null, 2));
+    renameSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
 function saveLang(lang: Lang): void {
-  writeFileSync(join(app.getPath('userData'), 'settings.json'), JSON.stringify({ lang }));
+  writeJson(join(app.getPath('userData'), 'settings.json'), { lang });
 }
 
 function ensureRegistry(): string {
@@ -48,7 +59,7 @@ function readRegistry(): Registry {
 }
 
 function writeRegistry(registry: Registry): void {
-  writeFileSync(registryPath(), JSON.stringify(registry, null, 2));
+  writeJson(registryPath(), registry);
 }
 
 async function identifyPackage(event: IpcMainInvokeEvent, source: string, destination?: string, userAgent?: string, allowUnauthorized = false): Promise<string> {
@@ -154,9 +165,20 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
     identifySource = fields.url;
     identifyDestination = resolve(registryDir, saved.apk);
   }
-  let packageName = name.trim();
+  const key = name.trim();
+  let packageName = key;
   if (!packageName) {
     packageName = await identifyPackage(event, identifySource, identifyDestination, saved.userAgent, saved.allowUnauthorized === true);
+  } else {
+    const previous = readRegistry().packages[key];
+    const previousSource = previous === undefined ? undefined : (previous.url ?? resolve(registryDir, previous.apk));
+    if (previousSource !== identifySource) {
+      // the source changed, so re-read the App ID instead of trusting the key
+      const identified = await identifyPackage(event, identifySource, identifyDestination, saved.userAgent, saved.allowUnauthorized === true);
+      if (identified !== packageName) {
+        throw new Error(t('apkPackageMismatch', { actual: identified, expected: packageName }));
+      }
+    }
   }
   const registry = readRegistry();
   registry.packages[packageName] = saved;
@@ -192,7 +214,8 @@ function toolPaths(): string[] {
   if (sdk) {
     dirs.push(join(sdk, 'platform-tools'));
     try {
-      const versions = readdirSync(join(sdk, 'build-tools')).sort().reverse();
+      // numeric, not lexicographic: string sort ranks "9.0.0" above "35.0.0"
+      const versions = readdirSync(join(sdk, 'build-tools')).sort((a, b) => Number.parseInt(b, 10) - Number.parseInt(a, 10));
       if (versions.length > 0) {
         dirs.push(join(sdk, 'build-tools', versions[0]!));
       }
@@ -223,7 +246,13 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
   }
   running = true;
   const send = (line: unknown) => event.sender.send('log', String(line));
+  let finished = false;
   const finish = (code: number) => {
+    // spawn can fail without ever emitting close; running must not stay stuck
+    if (finished) {
+      return;
+    }
+    finished = true;
     running = false;
     event.sender.send('exit', code);
   };
@@ -250,7 +279,10 @@ function runUpdate(event: IpcMainInvokeEvent, options: unknown): void {
       const reader = createInterface({ input: stream });
       reader.on('line', send);
     }
-    child.on('error', (error) => send(error.message));
+    child.on('error', (error) => {
+      send(error.message);
+      finish(1);
+    });
     child.on('close', (code) => finish(code ?? 1));
   } catch (error) {
     send(error instanceof Error ? error.message : String(error));

@@ -5,6 +5,8 @@ directories:
   output: release
 files:
   - src/desktop/**/*
+  # the desktop build rewrites src/desktop/i18n.ts's import of ../core/i18n.ts to this file
+  - src/core/i18n.js
   - dist/**/*
   - build/icon.png
   - registry.json

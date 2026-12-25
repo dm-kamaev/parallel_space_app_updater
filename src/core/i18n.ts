@@ -1,5 +1,21 @@
 export type Lang = 'en' | 'ru';
 
+export function createTranslator<E extends Record<string, string>>(en: E, ru: Record<keyof E, string>) {
+  let current: Lang = 'en';
+  const setLang = (lang: Lang): void => {
+    current = lang;
+  };
+  const getLang = (): Lang => current;
+  const t = (key: keyof E, params?: Record<string, string | number | null>): string => {
+    const text = (current === 'ru' ? ru : en)[key];
+    if (!params) {
+      return text;
+    }
+    return text.replace(/\$\{(\w+)\}/g, (slot, name) => String(params[name as keyof typeof params] ?? slot));
+  };
+  return { setLang, getLang, t };
+}
+
 export const en = {
   usage: 'Usage: node src/cli/main.ts [--apply] [--registry PATH] --user N PACKAGE [APK]',
   usageNoApk: 'Without APK, downloads PACKAGE from the registry (registry.json by default)',
@@ -56,6 +72,7 @@ export const en = {
   commandFailed: 'Command failed: ${command}\n${details}',
   airplaneState: 'Cannot read airplane mode state',
   airplaneNotChanged: 'Airplane mode did not change to ${value}',
+  airplaneRestoreFailed: 'WARNING: could not restore airplane mode: ${message}',
   cannotReadApk: 'Cannot read APK package and version',
   cannotVerifySignature: 'Cannot verify APK signature: ${path}',
 };
@@ -116,26 +133,11 @@ export const ru: Record<keyof typeof en, string> = {
   commandFailed: 'Команда не выполнена: ${command}\n${details}',
   airplaneState: 'Не удалось прочитать состояние авиарежима',
   airplaneNotChanged: 'Авиарежим не переключился на ${value}',
+  airplaneRestoreFailed: 'ПРЕДУПРЕЖДЕНИЕ: не удалось восстановить авиарежим: ${message}',
   cannotReadApk: 'Не удалось прочитать имя пакета и версию APK',
   cannotVerifySignature: 'Не удалось проверить подпись APK: ${path}',
 };
 
 export type MessageKey = keyof typeof en;
 
-let current: Lang = 'en';
-
-export function setLang(lang: Lang): void {
-  current = lang;
-}
-
-export function getLang(): Lang {
-  return current;
-}
-
-export function t(key: MessageKey, params?: Record<string, string | number | null>): string {
-  const text = (current === 'ru' ? ru : en)[key];
-  if (!params) {
-    return text;
-  }
-  return text.replace(/\$\{(\w+)\}/g, (slot, name) => String(params[name as keyof typeof params] ?? slot));
-}
+export const { setLang, getLang, t } = createTranslator(en, ru);
