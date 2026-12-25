@@ -13,13 +13,13 @@ jobs:
         include:
           - os: ubuntu-latest
             target: dist-linux
-            pattern: release/*.AppImage
+            ext: AppImage
           - os: macos-latest
             target: dist-mac
-            pattern: release/*.dmg
+            ext: dmg
           - os: windows-latest
             target: dist-win
-            pattern: release/*.exe
+            ext: exe
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -39,8 +39,8 @@ jobs:
       - run: make ${{ matrix.target }}
       - uses: actions/upload-artifact@v4
         with:
-          name: installers-${{ matrix.os }}
-          path: ${{ matrix.pattern }}
+          name: parallel_space_app_updater.${{ matrix.ext }}
+          path: release/*.${{ matrix.ext }}
           if-no-files-found: error
 
   release:

@@ -1,6 +1,7 @@
 appId: dev.parallel-space-updater
 productName: Parallel Space App Updater
 icon: build/icon.png
+artifactName: parallel_space_app_updater.${ext}
 directories:
   output: release
 files:
@@ -19,6 +20,8 @@ mac:
     - target: dmg
       arch: [x64, arm64]
   identity: null
+  # x64 and arm64 dmgs would overwrite each other on the global name
+  artifactName: parallel_space_app_updater-${arch}.${ext}
 win:
   target: [nsis]
   signExecutable: false
