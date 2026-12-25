@@ -28,14 +28,14 @@ app: build
 	npx electron . --no-sandbox
 
 dist: build
-	npx electron-builder
+	npx electron-builder --publish never
 
 dist-linux: build
-	npx electron-builder --linux
+	npx electron-builder --linux --publish never
 
 dist-mac: build
-	npx electron-builder --mac
+	npx electron-builder --mac --publish never
 
 dist-win: build
-	npx electron-builder --win
+	npx electron-builder --win --publish never
 
