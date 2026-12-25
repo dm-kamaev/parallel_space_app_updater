@@ -78,8 +78,9 @@ export async function update(packageName: string | undefined, apk: string | unde
   let mainRemoved = false;
   try {
     if (originalAirplane === '0') {
-      await setAirplaneMode(true);
+      // set before the await: a half-applied enable must still be restored in finally
       airplaneChanged = true;
+      await setAirplaneMode(true);
     }
     installAttempted = true;
     installApk(apkPath);

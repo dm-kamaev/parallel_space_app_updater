@@ -243,6 +243,7 @@ window.updater.onLog((line) => {
 window.updater.onExit((code) => {
   running = false;
   setEnabled(true);
+  deviceLoaded = false;
   status.textContent = code !== 0 ? t('exitFailed', { code }) : lastApply ? t('done') : t('checksPassed');
 });
 
@@ -327,3 +328,7 @@ setInterval(() => {
   refreshDevice();
   refreshUsers();
 }, 5000);
+// the device poll stops while it reports connected, so re-arm it when the window is shown again
+window.addEventListener('focus', () => {
+  deviceLoaded = false;
+});

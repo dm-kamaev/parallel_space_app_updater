@@ -33,10 +33,16 @@ function readLang(): Lang {
 
 // a crash mid-write would truncate the file, so write beside it and rename over
 function writeJson(path: string, value: unknown): void {
+  const json = JSON.stringify(value, null, 2);
   const temporary = `${path}.${process.pid}.tmp`;
   try {
-    writeFileSync(temporary, JSON.stringify(value, null, 2));
-    renameSync(temporary, path);
+    writeFileSync(temporary, json);
+    try {
+      renameSync(temporary, path);
+    } catch {
+      // Windows can refuse to rename over a file another process holds open; write in place instead
+      writeFileSync(path, json);
+    }
   } finally {
     rmSync(temporary, { force: true });
   }
@@ -171,8 +177,7 @@ async function savePackageAndIdentify(event: IpcMainInvokeEvent, payload: unknow
     packageName = await identifyPackage(event, identifySource, identifyDestination, saved.userAgent, saved.allowUnauthorized === true);
   } else {
     const previous = readRegistry().packages[key];
-    const previousSource = previous === undefined ? undefined : (previous.url ?? resolve(registryDir, previous.apk));
-    if (previousSource !== identifySource) {
+    if (previous !== undefined && (previous.url ?? resolve(registryDir, previous.apk)) !== identifySource) {
       // the source changed, so re-read the App ID instead of trusting the key
       const identified = await identifyPackage(event, identifySource, identifyDestination, saved.userAgent, saved.allowUnauthorized === true);
       if (identified !== packageName) {
