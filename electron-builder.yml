@@ -15,6 +15,10 @@ asar: false
 linux:
   target: [AppImage]
   category: Utility
+  # sized PNG set: hicolor lookup needs standard sizes, a lone 1024x1024 is invisible to icon themes
+  icon: build/icons
+  # keep the .desktop filename equal to package.json desktopName / Electron's WM_CLASS
+  syncDesktopName: true
 mac:
   target:
     - target: dmg

@@ -1,5 +1,6 @@
 {
   "name": "parallel-space-updater",
+  "desktopName": "parallel-space-updater.desktop",
   "version": "1.0.0",
   "description": "Updates apps installed in Honor Parallel Space",
   "private": true,
