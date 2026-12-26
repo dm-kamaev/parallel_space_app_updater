@@ -1,4 +1,4 @@
-# Parallel Space App Updater
+# <img src="build/icon.png" alt="" width="32"> Parallel Space App Updater
 
 Parallel Space App Updater позволяет обновлять мобильные приложения в отдельном пространстве Android без магазинов приложений (RuStore, Google Play и т. п.), сохраняя их настройки и данные. Поддерживаются Honor Parallel Space (`user 100`), рабочий профиль (Work Profile), Private Space и другие дополнительные пользователи.
 
@@ -33,7 +33,7 @@ Parallel Space App Updater позволяет обновлять мобильн�
 - **macOS** — [`parallel_space_app_updater-arm64.dmg`](https://github.com/dm-kamaev/parallel_space_app_updater/releases/download/v1.0.0/parallel_space_app_updater-arm64.dmg) для Apple Silicon или [`parallel_space_app_updater-x64.dmg`](https://github.com/dm-kamaev/parallel_space_app_updater/releases/download/v1.0.0/parallel_space_app_updater-x64.dmg) для Intel. Откройте образ и перетащите приложение в «Программы».
 - **Windows** — [`parallel_space_app_updater.exe`](https://github.com/dm-kamaev/parallel_space_app_updater/releases/download/v1.0.0/parallel_space_app_updater.exe).
 
-Установщики не подписаны. На macOS попробуйте открыть приложение, затем перейдите в **System Settings → Privacy & Security → Security**, нажмите **Open Anyway** и подтвердите запуск кнопкой **Open**. Альтернативный способ — выполнить в терминале `xattr -d com.apple.quarantine <app>`.
+Установщики не подписаны. На macOS попробуйте открыть приложение, затем перейдите в **System Settings → Privacy & Security → Security**, нажмите **Open Anyway** и подтвердите запуск кнопкой **Open**. Альтернативный способ — выполнить в терминале `xattr -d com.apple.quarantine "/Applications/Parallel Space App Updater.app"`.
 
 В Windows при предупреждении Microsoft Defender SmartScreen нажмите **Подробнее → Всё равно выполнить**. Включённый Smart App Control в Windows 11 может полностью блокировать неподписанные приложения; обход блокировки для отдельного приложения не предусмотрен.
 
