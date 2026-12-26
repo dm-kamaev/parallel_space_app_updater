@@ -1,13 +1,16 @@
 {
   "$schema": "https://context7.com/schema/context7.json",
   "projectTitle": "Parallel Space App Updater",
-  "description": "Updates apps installed only in a secondary (parallel) space on Android (Honor Parallel Space and similar) by temporarily installing the update for user 0, then removing the main-space installation while preserving profile data. Node/TypeScript CLI plus an Electron desktop shell.",
+  "description": "Electron desktop app and Node.js/TypeScript CLI for updating Android apps installed only in a secondary space without an app store. Supports Honor Parallel Space, Work Profile, Private Space, and other Android users. Downloads APKs from registered URLs or uses local files, temporarily installs updates for user 0 with airplane mode enabled, then removes only the main-space copy while preserving secondary-space settings, authorization, and data.",
   "folders": [],
   "excludeFolders": ["dist", "release", "apks", "node_modules"],
   "rules": [
-    "Default mode is read-only; only --apply may modify the device",
+    "CLI preflight and GUI Check are read-only; only CLI --apply or GUI Update may modify the device",
     "Never downgrade or erase an existing main-space installation",
-    "Target app must be installed in the secondary space and not in user 0",
-    "Run npm test and npm run typecheck after changes"
+    "Target app must be installed in the selected secondary space and not in user 0",
+    "Require exactly one authorized Android device with USB debugging enabled",
+    "Verify APK package name, signing certificate, version, and native libraries before installation",
+    "Remove only user 0, preserve secondary-space data, and restore the original airplane mode",
+    "Run make ci after code changes; build and verify GUI changes through CDP"
   ]
 }

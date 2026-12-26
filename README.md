@@ -29,9 +29,9 @@ Parallel Space App Updater позволяет обновлять мобильн�
 
 Скачайте последнюю версию для своей ОС из [GitHub Releases](https://github.com/dm-kamaev/parallel_space_app_updater/releases/latest):
 
-- **Linux** — `parallel_space_app_updater.AppImage`. Сделайте файл исполняемым (`chmod +x parallel_space_app_updater.AppImage`) и запустите его.
-- **macOS** — `parallel_space_app_updater-arm64.dmg` для Apple Silicon или `parallel_space_app_updater-x64.dmg` для Intel. Откройте образ и перетащите приложение в «Программы».
-- **Windows** — `parallel_space_app_updater.exe`.
+- **Linux** — [`parallel_space_app_updater.AppImage`](https://github.com/dm-kamaev/parallel_space_app_updater/releases/download/v1.0.0/parallel_space_app_updater.AppImage). Сделайте файл исполняемым (`chmod +x parallel_space_app_updater.AppImage`) и запустите его.
+- **macOS** — [`parallel_space_app_updater-arm64.dmg`](https://github.com/dm-kamaev/parallel_space_app_updater/releases/download/v1.0.0/parallel_space_app_updater-arm64.dmg) для Apple Silicon или [`parallel_space_app_updater-x64.dmg`](https://github.com/dm-kamaev/parallel_space_app_updater/releases/download/v1.0.0/parallel_space_app_updater-x64.dmg) для Intel. Откройте образ и перетащите приложение в «Программы».
+- **Windows** — [`parallel_space_app_updater.exe`](https://github.com/dm-kamaev/parallel_space_app_updater/releases/download/v1.0.0/parallel_space_app_updater.exe).
 
 Установщики не подписаны. На macOS попробуйте открыть приложение, затем перейдите в **System Settings → Privacy & Security → Security**, нажмите **Open Anyway** и подтвердите запуск кнопкой **Open**. Альтернативный способ — выполнить в терминале `xattr -d com.apple.quarantine <app>`.
 
